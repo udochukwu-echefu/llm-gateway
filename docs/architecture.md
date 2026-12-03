@@ -210,6 +210,13 @@ The client sees exactly what it expected, and we still get our numbers.
 event. A provider that simply stops mid-answer is reported as
 `upstream_stream_truncated`, so the client knows the answer is incomplete.
 
+The decoder accepts the three event-stream line endings even when a network read
+splits a line ending or the initial UTF-8 marker. If a provider closes a stream
+without a final marker, every requested choice must have reported a finish reason.
+When a caller leaves before headers, the gateway cancels its embedding, chat, or
+cache wait. Other callers sharing the same cache result can finish normally when
+the original provider request still has a connected caller.
+
 **Echoed history.** In a chat loop, apps send the model's last answer back as history.
 That answer can contain output-only fields (`annotations`, DeepSeek's
 `reasoning_content`). The assistant-message rulebook quietly drops those instead of
@@ -1366,3 +1373,19 @@ to finish before each navigation and tab change. The persona-switch browser test
 waits before changing pages and scope, after the org page finishes loading. The final
 scan still fails if any response body cannot be read, so waiting removes a timing race
 without making a missing response acceptable.
+### Reading grouped usage and recent activity
+
+Cost and token completeness are separate. A provider can report all its tokens
+for a model whose price is unknown. Embeddings report input tokens only. PostgreSQL
+marks a group with missing token counts and counts cache hits whose savings are
+unknown. This lets the console show known amounts and explain what is missing
+even after it combines several organisations.
+
+Usage pages follow the database's ordering for both their cursor and their result
+rows. The audit endpoint defaults to oldest first and accepts `order=desc` for the
+Overview's five latest events. Date filters include the entire last UTC day.
+
+When shutdown interrupts a receipt write, the writer counts accepted receipts
+that have neither reached storage nor already been counted as lost. The demo's
+budget refresh compares only the current UTC month's spend with a positive
+configured budget. A zero budget keeps synthetic traffic unlimited.

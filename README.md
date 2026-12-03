@@ -510,6 +510,9 @@ uv run gateway-admin usage example-org --team example-team --since 2026-09-01 --
 
 The CLI aggregates in SQL and prints request count, token sums, total USD and
 counts of `unpriced`, `usage_missing` and `stream_incomplete` so unknown costs stay visible.
+The console includes all three counts in its spending warnings. Embedding requests
+contribute input tokens to the daily chart. Usage reports flag partial token totals
+and count cache hits whose savings could not be priced.
 
 ## Team limits and budgets
 

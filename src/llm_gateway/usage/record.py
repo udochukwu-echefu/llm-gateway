@@ -117,7 +117,7 @@ class UsageEvent:
                 cost = compute_cost(self.period, prompt or 0, completion or 0, cached or 0)
             except ValueError:
                 cost_status = "usage_missing"
-        if self.outcome == "client_disconnected" and usage is None:
+        if self.outcome == "client_disconnected" and self.stream and usage is None:
             cost_status, cost = "stream_incomplete", None
         elif (
             usage is None

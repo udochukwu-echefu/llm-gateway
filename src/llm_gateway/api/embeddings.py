@@ -1,7 +1,10 @@
+from functools import partial
+
 from fastapi import APIRouter, Request, Response
 
 from llm_gateway.api.caching import execute_with_cache
 from llm_gateway.api.common import parse_request, read_json_body, record_usage
+from llm_gateway.api.disconnect import until_disconnected
 from llm_gateway.api.execution import begin_execution
 from llm_gateway.api.guardrails import begin_guardrails
 from llm_gateway.context import annotate
@@ -24,13 +27,16 @@ async def embeddings(request: Request) -> Response:
     embedding = embedding.model_copy(update={"model": execution.requested_model})
     guardrails = begin_guardrails(request)
     embedding = await inspect_large(lambda: guardrails.protect_input(embedding), embedding)
-    result, cache_result = await execute_with_cache(
+    result, cache_result = await until_disconnected(
         request,
-        embedding,
-        execution,
-        "embeddings",
-        EmbeddingResponse,
-        lambda: state.resilience.execute_embedding(embedding, execution),
+        lambda: execute_with_cache(
+            request,
+            embedding,
+            execution,
+            "embeddings",
+            EmbeddingResponse,
+            partial(state.resilience.execute_embedding, embedding, execution),
+        ),
     )
     if not isinstance(result, EmbeddingResponse):
         raise RuntimeError("embedding returned a chat")

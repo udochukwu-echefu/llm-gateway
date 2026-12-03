@@ -8,12 +8,13 @@ import httpx
 import pytest
 import respx
 from fastapi import FastAPI
-from starlette.types import Message, Scope
+from starlette.types import Message
 
 from llm_gateway.catalog import Catalog
 from llm_gateway.config import Settings
 from llm_gateway.main import create_app
 from llm_gateway.usage.record import UsageRecord
+from tests.api.disconnect import post_until_disconnect
 from tests.conftest import MemoryKeyRepository, OfflineLimitService
 from tests.fixtures import CHAT_REQUEST, COMPLETION, EMBEDDINGS, STREAM, USAGE_CHUNK, sse
 
@@ -309,10 +310,12 @@ async def test_stream_error_is_recorded_without_inventing_usage(
     )
 
 
-async def test_disconnect_still_records_incomplete_stream(
+@pytest.mark.parametrize("stream", [True, False], ids=["streaming-chat", "pending-embedding"])
+async def test_disconnect_cancels_upstream_and_records_missing_usage(
     recorded_app: tuple[FastAPI, list[UsageRecord]],
     issued_test_key: str,
     upstream: respx.MockRouter,
+    stream: bool,
 ) -> None:
     class Stalled(httpx.AsyncByteStream):
         async def __aiter__(self) -> AsyncIterator[bytes]:
@@ -322,49 +325,47 @@ async def test_disconnect_still_records_incomplete_stream(
         async def aclose(self) -> None:
             pass
 
-    upstream.post("/chat/completions").mock(return_value=httpx.Response(200, stream=Stalled()))
-    body = json.dumps({**CHAT_REQUEST, "stream": True}).encode()
     first = anyio.Event()
-    received = False
+    cancelled = anyio.Event()
 
-    async def receive() -> Message:
-        nonlocal received
-        if not received:
-            received = True
-            return {"type": "http.request", "body": body, "more_body": False}
-        await first.wait()
-        return {"type": "http.disconnect"}
+    async def pending(_: httpx.Request) -> httpx.Response:
+        first.set()
+        try:
+            await anyio.sleep_forever()
+        finally:
+            cancelled.set()
+        return httpx.Response(200)
+
+    if stream:
+        endpoint = "/chat/completions"
+        upstream.post(endpoint).mock(return_value=httpx.Response(200, stream=Stalled()))
+        body = json.dumps({**CHAT_REQUEST, "stream": True}).encode()
+    else:
+        endpoint = "/embeddings"
+        upstream.post(endpoint).mock(side_effect=pending)
+        body = json.dumps({"model": "openai/embedding", "input": "hello"}).encode()
 
     async def send(message: Message) -> None:
         if message["type"] == "http.response.body" and message.get("body"):
             first.set()
 
-    scope: Scope = {
-        "type": "http",
-        "asgi": {"version": "3.0", "spec_version": "2.3"},
-        "http_version": "1.1",
-        "method": "POST",
-        "scheme": "http",
-        "path": "/v1/chat/completions",
-        "raw_path": b"/v1/chat/completions",
-        "query_string": b"",
-        "root_path": "",
-        "headers": [
-            (b"content-type", b"application/json"),
-            (b"authorization", f"Bearer {issued_test_key}".encode()),
-        ],
-        "client": ("127.0.0.1", 50000),
-        "server": ("gateway.test", 80),
-    }
     app, records = recorded_app
     async with app.router.lifespan_context(app):
         with anyio.fail_after(5):
-            await app(scope, receive, send)
+            request = post_until_disconnect(
+                app, f"/v1{endpoint}", body, issued_test_key, first.wait, send
+            )
+            if stream:
+                await request
+            else:
+                with pytest.raises(asyncio.CancelledError):
+                    await request
+                assert cancelled.is_set()
         record = await wait_for_record(records)
 
     assert (record.outcome, record.cost_status, record.cost_usd) == (
         "client_disconnected",
-        "stream_incomplete",
+        "stream_incomplete" if stream else "usage_missing",
         None,
     )
 

@@ -1,5 +1,8 @@
 """Metadata list semantics exercised through HTTP against migrated Postgres."""
 
+import base64
+import json
+
 import pytest
 from sqlalchemy import select, text
 
@@ -85,6 +88,8 @@ async def test_request_filters(h: AdminHarness, query: dict[str, str], attempts:
         "since=2026-01-01",
         "stream=1",
         "cursor=bad",
+        "cursor="
+        + base64.urlsafe_b64encode(json.dumps(["2026-01-01T00:00:00Z", 1]).encode()).decode(),
         "team=x&team=y",
         "since=2026-02-01T00:00:00Z&until=2026-01-01T00:00:00Z",
     ],

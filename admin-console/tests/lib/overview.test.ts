@@ -48,15 +48,35 @@ test("overview combines model and day groups across organisations", () => {
   expect(combined[0].cost_usd).toBe("2.010000000001");
 });
 vi.mock("@/lib/browser-api", () => ({ browserApi: vi.fn() }));
-test("overview drains all org and audit pages and shows the five latest events", async () => {
+test("partial costs and savings survive combining groups with known embedding tokens", () => {
+  const embedding = {
+    ...row,
+    completion_tokens: null,
+    unpriced: 1,
+    tokens_incomplete: false,
+    unpriced_cache_hits: 1,
+  };
+  const groups = combineGroups([embedding, { ...embedding, unpriced_cache_hits: 0 }]);
+  expect(summarize(groups, [], 1)).toMatchObject({
+    unpriced: 2,
+    tokens: 240,
+    incompleteTokens: false,
+    unknownSavings: true,
+    spend: "0.000000000002",
+    savings: "2.500000000000",
+  });
+});
+test("overview requests only the five latest audit events", async () => {
   const { browserApi } = await import("@/lib/browser-api");
   vi.mocked(browserApi).mockImplementation(async (path) => {
     if (path.startsWith("/api/admin/orgs")) return { data: [], next_cursor: null } as never;
-    if (path.includes("cursor=5"))
-      return { data: [{ id: 6 }, { id: 7 }], next_cursor: null } as never;
-    return { data: [1, 2, 3, 4, 5].map((id) => ({ id })), next_cursor: 5 } as never;
+    expect(path).toBe("/api/admin/audit?order=desc&page_size=5");
+    return { data: [7, 6, 5, 4, 3].map((id) => ({ id })), next_cursor: 3 } as never;
   });
   const { loadOverview } = await import("@/lib/overview-data");
   const data = await loadOverview();
   expect(data.recent.map((e) => e.id)).toEqual([7, 6, 5, 4, 3]);
+  expect(vi.mocked(browserApi).mock.calls.filter(([path]) => path.includes("/audit"))).toHaveLength(
+    1,
+  );
 });

@@ -2,13 +2,18 @@ import type { Budget, NamedResource, Page, Usage } from "./contracts";
 import { browserApi } from "./browser-api";
 export async function allPages<T>(path: string): Promise<T[]> {
   const result: T[] = [];
+  const seen = new Set<string>();
   let cursor: string | number | null = null;
   do {
     const page: Page<T> = await browserApi(
-      `${path}${path.includes("?") ? "&" : "?"}page_size=500${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+      `${path}${path.includes("?") ? "&" : "?"}page_size=500${cursor !== null ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
     );
     result.push(...page.data);
     cursor = page.next_cursor;
+    if (cursor !== null) {
+      if (seen.has(String(cursor))) throw new Error("The report returned a repeated page cursor.");
+      seen.add(String(cursor));
+    }
   } while (cursor !== null);
   return result;
 }

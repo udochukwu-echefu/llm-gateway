@@ -1,7 +1,7 @@
 """Shared org-scoped audit selection for pagination and exact filtered counts."""
 
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time
 from typing import Literal
 
 from sqlalchemy import Select, String, or_, select
@@ -38,10 +38,7 @@ def audit_query(
             AuditEvent.occurred_at >= datetime.combine(since, datetime.min.time(), UTC)
         )
     if until is not None:
-        query = query.where(
-            AuditEvent.occurred_at
-            < datetime.combine(until + timedelta(days=1), datetime.min.time(), UTC)
-        )
+        query = query.where(AuditEvent.occurred_at <= datetime.combine(until, time.max, UTC))
     if actor is not None:
         query = query.where(AuditEvent.actor == actor)
     if target_type is not None:

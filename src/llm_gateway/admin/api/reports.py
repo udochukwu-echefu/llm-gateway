@@ -23,9 +23,9 @@ async def usage(
     cursor: str | None = None,
     page_size: int = Query(50, ge=1, le=500),
 ) -> dict[str, object]:
-    rows = await service(request).usage(org, None, since, until, group_by)
-    if cursor is not None:
-        rows = [row for row in rows if str(row["group"]) > cursor]
+    rows = await service(request).usage(
+        org, None, since, until, group_by, cursor=cursor, limit=page_size + 1
+    )
     visible = rows[:page_size]
     return {
         "data": [
@@ -68,6 +68,7 @@ async def audit(
     actor: str | None = None,
     target_type: str | None = None,
     cursor: int | None = None,
+    order: Literal["asc", "desc"] = "asc",
     page_size: int = Query(50, ge=1, le=500),
 ) -> dict[str, object]:
     if set(request.query_params) - {
@@ -78,12 +79,13 @@ async def audit(
         "action",
         "cursor",
         "page_size",
+        "order",
     }:
         raise ValueError("Unknown audit filter")
     if since is not None and until is not None and since > until:
         raise ValueError("since must be before until")
     events = await service(request).list_audit(
-        since, action, cursor, page_size + 1, until, actor, target_type
+        since, action, cursor, page_size + 1, until, actor, target_type, order=order
     )
     visible = events[:page_size]
     total = await service(request).audit_count(since, until, action, actor, target_type)

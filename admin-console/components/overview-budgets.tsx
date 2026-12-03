@@ -3,6 +3,7 @@ import { SortableTable } from "./sortable-table";
 import Link from "next/link";
 import type { loadOverview } from "@/lib/overview-data";
 import { budgetPercent, pico } from "@/lib/money";
+import { unpricedRequests } from "@/lib/overview-totals";
 export function OverviewBudgets({
   rows,
 }: {
@@ -57,7 +58,7 @@ export function OverviewBudgets({
                       aria-label={`${team.name} budget used`}
                       value={spend === null ? 0 : budgetPercent(spend, budget.effective.usd)}
                     />
-                    {(usage?.usage_missing ?? 0) + (usage?.stream_incomplete ?? 0) > 0 && (
+                    {unpricedRequests(usage) > 0 && (
                       <small className="warning">Plus unpriced usage</small>
                     )}
                   </td>

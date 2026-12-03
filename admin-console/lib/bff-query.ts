@@ -52,6 +52,7 @@ export const requestQuery = z
   .strict();
 export const auditQuery = z
   .object({
+    order: z.enum(["asc", "desc"]).optional(),
     ...page,
     since: date.optional(),
     until: date.optional(),

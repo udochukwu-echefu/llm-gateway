@@ -4,6 +4,7 @@ import { SortableTable } from "./sortable-table";
 import { useEffect, useState } from "react";
 import { loadUsage, currentMonth } from "@/lib/usage-data";
 import { budgetPercent, pico, compareMoney } from "@/lib/money";
+import { unpricedCacheHits, unpricedRequests } from "@/lib/overview-totals";
 import { UsageEmpty } from "./usage-empty";
 import { DailyUsage } from "./daily-usage";
 import { DataState } from "./data-state";
@@ -71,15 +72,17 @@ export function UsageOverview({ org }: { org: string }) {
                         />
                       </td>
                       <td>
-                        {(row?.usage_missing ?? 0) + (row?.stream_incomplete ?? 0)}
-                        {row &&
-                          (row.usage_missing + row.stream_incomplete > 0 || spend === null) && (
-                            <span className="warning"> · Unpriced usage</span>
-                          )}
+                        {unpricedRequests(row)}
+                        {row && (unpricedRequests(row) > 0 || spend === null) && (
+                          <span className="warning"> · Unpriced usage</span>
+                        )}
                       </td>
                       <td>
                         <MoneyValue value={row ? row.saved_usd : "0"} /> · {row?.cache_hits ?? 0}{" "}
                         hits
+                        {row && unpricedCacheHits(row) > 0 && (
+                          <span className="warning"> · Some savings are unpriced</span>
+                        )}
                       </td>
                     </tr>
                   );
@@ -111,7 +114,7 @@ export function UsageOverview({ org }: { org: string }) {
                           <td>{r.requests}</td>
                           <td>
                             <MoneyValue value={r.cost_usd} />
-                            {r.usage_missing + r.stream_incomplete > 0 && (
+                            {unpricedRequests(r) > 0 && (
                               <span className="warning"> + unpriced</span>
                             )}
                           </td>

@@ -50,3 +50,18 @@ def test_event_and_id_fields() -> None:
 
 def test_value_without_space_after_colon() -> None:
     assert SSEDecoder().feed(b"data:x\n\n") == [ServerSentEvent("x")]
+
+
+def test_bom_and_mixed_line_endings_at_every_chunk_boundary() -> None:
+    wire = "\ufeffdata: café\rdata: two\r\n\rdata: [DONE]\n\n".encode()
+    expected = [ServerSentEvent("café\ntwo"), ServerSentEvent("[DONE]")]
+    for split in range(len(wire) + 1):
+        decoder = SSEDecoder()
+        assert (
+            decoder.feed(wire[:split]) + decoder.feed(b"") + decoder.feed(wire[split:]) == expected
+        )
+
+
+def test_empty_event_resets_type_and_keeps_last_valid_id() -> None:
+    wire = b"id: first\nevent: error\n\nid: ignored\x00id\ndata: normal\n\n"
+    assert SSEDecoder().feed(wire) == [ServerSentEvent("normal", id="first")]

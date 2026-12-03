@@ -35,7 +35,7 @@ class OpenAICompatibleAdapter:
         if self.capabilities.supports_stream_usage:
             payload["stream_options"] = {"include_usage": True}
         response = await self._open_chat_response(payload)
-        return CompatibleChatStream(response, self.normalize_chat)
+        return CompatibleChatStream(response, self.normalize_chat, request.n or 1)
 
     async def embed(self, request: EmbeddingRequest, model: str) -> EmbeddingResponse:
         payload = self._embedding_payload(request, model)

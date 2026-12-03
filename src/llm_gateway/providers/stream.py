@@ -13,10 +13,14 @@ class CompatibleChatStream:
     """Decode and validate provider SSE without exposing bytes to the API layer."""
 
     def __init__(
-        self, response: httpx.Response, normalize: Callable[[ChatCompletionChunk], None]
+        self,
+        response: httpx.Response,
+        normalize: Callable[[ChatCompletionChunk], None],
+        choices: int,
     ) -> None:
         self._response = response
         self._normalize = normalize
+        self._choices = choices
 
     def __aiter__(self) -> AsyncIterator[ChatCompletionChunk]:
         return self._chunks()
@@ -26,7 +30,7 @@ class CompatibleChatStream:
 
     async def _chunks(self) -> AsyncIterator[ChatCompletionChunk]:
         decoder = SSEDecoder()
-        finished = False
+        finished: set[int] = set()
         try:
             async for raw in self._response.aiter_bytes():
                 for event in decoder.feed(raw):
@@ -34,7 +38,11 @@ class CompatibleChatStream:
                         return
                     chunk = _parse_chunk(event.data)
                     self._normalize(chunk)
-                    finished = finished or any(c.finish_reason for c in chunk.choices)
+                    finished.update(
+                        c.index
+                        for c in chunk.choices
+                        if c.finish_reason and 0 <= c.index < self._choices
+                    )
                     yield chunk
         except httpx.HTTPError as exc:
             raise transport_error(exc) from exc
@@ -45,7 +53,7 @@ class CompatibleChatStream:
                 type="upstream_error",
                 code="upstream_invalid_response",
             ) from None
-        if not finished:
+        if len(finished) != self._choices:
             raise GatewayError(
                 502,
                 "The model provider ended the stream early.",

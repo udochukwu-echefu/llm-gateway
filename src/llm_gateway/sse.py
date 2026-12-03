@@ -30,20 +30,29 @@ class ServerSentEvent:
 class SSEDecoder:
     def __init__(self) -> None:
         # Incremental, so a character split across two network chunks decodes correctly.
-        self._text = codecs.getincrementaldecoder("utf-8")()
+        self._text = codecs.getincrementaldecoder("utf-8-sig")()
         self._buffer = ""
+        self._ended_with_cr = False
         self._data: list[str] = []
         self._event: str | None = None
         self._id: str | None = None
 
     def feed(self, chunk: bytes) -> list[ServerSentEvent]:
         """Add bytes from the network and return every event they complete."""
-        self._buffer += self._text.decode(chunk)
+        text = self._text.decode(chunk)
+        if not text:
+            return []
+        # Dispatch CR immediately, even when the provider pauses before the next byte.
+        # An LF delivered by the next chunk can still belong to the same CRLF.
+        if self._ended_with_cr:
+            text = text.removeprefix("\n")
+        self._ended_with_cr = text.endswith("\r")
+        self._buffer += text.replace("\r\n", "\n").replace("\r", "\n")
         events: list[ServerSentEvent] = []
         # Everything after the last newline is an incomplete line: keep it for next time.
         *lines, self._buffer = self._buffer.split("\n")
         for line in lines:
-            event = self._process_line(line.removesuffix("\r"))
+            event = self._process_line(line)
             if event is not None:
                 events.append(event)
         return events
@@ -51,6 +60,7 @@ class SSEDecoder:
     def _process_line(self, line: str) -> ServerSentEvent | None:
         if not line:  # a blank line ends the event
             if not self._data:
+                self._event = None
                 return None
             event = ServerSentEvent("\n".join(self._data), self._event, self._id)
             self._data, self._event = [], None
@@ -63,7 +73,7 @@ class SSEDecoder:
             self._data.append(value)
         elif field == "event":
             self._event = value
-        elif field == "id":
+        elif field == "id" and "\x00" not in value:
             self._id = value
         return None
 

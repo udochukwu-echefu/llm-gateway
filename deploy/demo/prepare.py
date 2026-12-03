@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from deploy.demo.boot_keys import issue_boot_keys, send_boot_keys
 from llm_gateway.admin.service.service import AdminService
 from llm_gateway.config import Settings
+from llm_gateway.limits.service import month_end
 from llm_gateway.usage.repository import UsageRow
 from scripts.seed_demo import seed_demo
 
@@ -72,14 +73,16 @@ async def refresh_traffic_budget(
     org, team = TRAFFIC_TEAM
     team_id, limits = await admin.team_limits(org, team)
     budget = limits.monthly_budget_usd
-    if budget is None:
+    if budget is None or budget == 0:
         return
     timestamp = now or datetime.now(UTC)
     month = timestamp.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     async with sessions() as session:
         spend = await session.scalar(
             select(func.sum(UsageRow.cost_usd)).where(
-                UsageRow.team_id == team_id, UsageRow.created_at >= month
+                UsageRow.team_id == team_id,
+                UsageRow.created_at >= month,
+                UsageRow.created_at < month_end(month),
             )
         )
     spend = spend or Decimal(0)

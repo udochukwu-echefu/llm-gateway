@@ -1,11 +1,13 @@
 """Bounded boot helpers and migration serialization, without network or child commands."""
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from deploy.demo.prepare import (
     DEPENDENCY_WAIT_S,
@@ -13,7 +15,11 @@ from deploy.demo.prepare import (
     refresh_traffic_budget,
     wait_dependencies,
 )
+from llm_gateway.admin.service.service import AdminService
 from llm_gateway.limits.configuration import LimitOverrides
+from llm_gateway.usage.repository import PostgresUsageRepository
+from tests.conftest import TEST_PEPPER
+from tests.usage.test_writer import sample_record
 
 
 async def test_migration_runs_only_under_lock_and_unlocks_on_failure(
@@ -147,7 +153,43 @@ async def test_traffic_budget_is_left_alone_while_it_has_headroom() -> None:
     admin.set_limits.assert_not_awaited()
 
 
-@pytest.mark.parametrize(("budget", "spend"), [(None, Decimal("5")), (Decimal("1"), None)])
+@pytest.mark.db
+async def test_traffic_budget_counts_only_the_current_utc_month(
+    migrated_database: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine = create_async_engine(migrated_database)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    admin = AdminService(sessions, TEST_PEPPER.encode(), "demo-test")
+    try:
+        org = await admin.create_org(f"budget-{uuid.uuid4().hex}")
+        team = await admin.create_team(org.name, "Traffic")
+        monkeypatch.setattr("deploy.demo.prepare.TRAFFIC_TEAM", (org.name, team.name))
+        await admin.set_limits(org.name, team.name, budget=Decimal("10"))
+        current = replace(
+            sample_record(),
+            organization_id=org.id,
+            team_id=team.id,
+            created_at=NOW,
+            cost_usd=Decimal("1"),
+            cost_status="priced",
+        )
+        following = replace(
+            current,
+            id=uuid.uuid4(),
+            created_at=datetime(2026, 12, 1, tzinfo=UTC),
+            cost_usd=Decimal("15"),
+        )
+        await PostgresUsageRepository(sessions).insert([current, following])
+        await refresh_traffic_budget(admin, sessions, NOW)
+        _, limits = await admin.team_limits(org.name, team.name)
+        assert limits.monthly_budget_usd == Decimal("10")
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("budget", "spend"), [(None, Decimal("5")), (Decimal("0"), Decimal("5")), (Decimal("1"), None)]
+)
 async def test_traffic_budget_needs_a_budget_and_spend_to_act(
     budget: Decimal | None, spend: Decimal | None
 ) -> None:

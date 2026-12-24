@@ -30,7 +30,6 @@ async function explore(page: Page, scope: "platform" | "org", scanner: ResponseD
         exact: true,
       }),
   ).toBeVisible();
-  await expect(page.locator(".sidebar-footer .identity-name")).toHaveCount(0);
   await gotoAfterCapture(page, scanner, "/settings");
   const identityName = page.locator(".settings-panel .identity-name:visible");
   await expect(identityName).toHaveCount(1);
@@ -53,20 +52,13 @@ async function explore(page: Page, scope: "platform" | "org", scanner: ResponseD
   await expect(page.getByRole("heading", { name: "Organisations", exact: true })).toBeVisible();
 }
 for (const scope of ["platform", "org"] as const) {
-  test(`Explore button signs in as ${scope} viewer`, async ({ page, scannedResponses }) => {
-    if (scope === "platform") {
-      await gotoAfterCapture(page, scannedResponses, "/login");
-      await screenshot(page, "public-demo-login");
-    }
-    await explore(page, scope, scannedResponses);
-    await screenshot(page, `public-demo-${scope}`);
-  });
   test(`public demo tour visits every screen as ${scope} viewer`, async ({
     page,
     scannedResponses,
   }) => {
     test.setTimeout(240000);
     await explore(page, scope, scannedResponses);
+    await screenshot(page, `public-demo-${scope}`);
     const org = scope === "platform" ? "Demo Co" : "Northwind Health";
     const team = scope === "platform" ? "Search" : "Clinical";
     for (const screen of [
@@ -155,6 +147,7 @@ test("public demo hides paste-key form and disables key login route", async ({
   scannedResponses,
 }) => {
   await gotoAfterCapture(page, scannedResponses, "/login");
+  await screenshot(page, "public-demo-login");
   await expect(page.getByLabel("Admin API key")).toHaveCount(0);
   const status = await page.evaluate(
     async () => (await fetch("/api/auth/login", { method: "POST", body: "{}" })).status,

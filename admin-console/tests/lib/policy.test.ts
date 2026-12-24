@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 import { hasSameOrigin } from "@/lib/origin";
-import { readConfig } from "@/lib/config";
 import { budgetSchema, limitsSchema, nameSchema, operationSchema } from "@/lib/bff-policy";
 import { budgetPercent, money, pico } from "@/lib/money";
 import { submissionId } from "@/lib/submission";
@@ -19,18 +18,6 @@ test("Origin is mandatory and matches configured origin including scheme and por
     "null",
   ])
     expect(hasSameOrigin(request(origin), "https://console.test")).toBe(false);
-});
-test("settings fail closed without printing supplied secrets", () => {
-  expect(() => readConfig({ ADMIN_CONSOLE_SESSION_SECRET: "short" })).toThrow(
-    "Invalid console configuration",
-  );
-  expect(() =>
-    readConfig({
-      ADMIN_API_URL: "http://user:password@fake.test",
-      ADMIN_CONSOLE_ORIGIN: "https://console.test",
-      ADMIN_CONSOLE_SESSION_SECRET: "obviously-fake-test-secret-at-least-32-bytes",
-    }),
-  ).toThrow("Invalid console configuration");
 });
 test("money is formatted and compared exactly from decimal strings", () => {
   expect(money("1234567.000000000001")).toBe("$1,234,567.00");

@@ -160,11 +160,12 @@ export async function signIn(page: Page, key: string) {
   await page.goto("/login");
   await page.getByLabel("Admin API key").fill(key);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  // The server renders the button before React attaches its click handler.
+  await page.waitForURL("/", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /^Profile menu:/ }).click();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.mouse.move(0, 0);
-  await page.waitForLoadState("networkidle");
 }
 
 export async function screenshot(page: Page, name: string) {

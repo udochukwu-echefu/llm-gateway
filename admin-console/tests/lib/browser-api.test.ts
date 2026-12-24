@@ -3,29 +3,34 @@ import { browserApi, waitForBrowserResponses } from "@/lib/browser-api";
 
 afterEach(() => vi.unstubAllGlobals());
 
-test("session changes wait for earlier response headers and their refreshed cookies", async () => {
-  let finish!: (response: Response) => void;
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(
-      () =>
-        new Promise<Response>((resolve) => {
-          finish = resolve;
-        }),
-    ),
-  );
-  const read = browserApi("/api/admin/orgs");
-  let drained = false;
-  const wait = waitForBrowserResponses()!.then(() => {
-    drained = true;
+test("transition waits until the complete response body has been consumed", async () => {
+  let finish!: (body: object) => void;
+  let started!: () => void;
+  const reading = new Promise<void>((resolve) => {
+    started = resolve;
   });
+  const response = new Response("{}");
+  vi.spyOn(response, "json").mockImplementation(() => {
+    started();
+    return new Promise((resolve) => {
+      finish = resolve;
+    });
+  });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+  const events: string[] = [];
+  const read = browserApi("/api/admin/orgs");
+  const wait = waitForBrowserResponses()!.then(() => {
+    events.push("drained");
+  });
+  await reading;
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-  expect(drained).toBe(false);
-  finish(new Response("{}"));
+  events.push("body completed");
+  finish({});
   await read;
   await wait;
 
-  expect(drained).toBe(true);
+  expect(events).toEqual(["body completed", "drained"]);
   expect(waitForBrowserResponses()).toBeUndefined();
 });
 

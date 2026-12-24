@@ -261,6 +261,7 @@ export function profileMenuDemoTests() {
     );
     expect(mutations).toEqual([]);
   });
-  profileMenuDemoSecurityTests();
   profileMenuReadRaceTests();
+  // The real quota test exhausts the shared sign-in budget. Run it last.
+  profileMenuDemoSecurityTests();
 }

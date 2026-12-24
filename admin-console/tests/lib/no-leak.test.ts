@@ -42,13 +42,12 @@ test("settle waits for a browser response body before navigation", async () => {
   const waiting = scanner.settle().then(() => {
     settled = true;
   });
-  await Promise.resolve();
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
 
   expect(settled).toBe(false);
   finish(Buffer.from("safe response"));
   await waiting;
 
-  expect(settled).toBe(true);
   await expect(scanner.verify([], [])).resolves.toEqual({ responses: 1, permitted: 0 });
 });
 

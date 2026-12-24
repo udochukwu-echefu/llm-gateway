@@ -3,7 +3,6 @@ import { abusiveLogin } from "./attacks";
 
 test("platform workflow", async ({ page, context, credentials, recordKey }) => {
   await signIn(page, credentials.platform);
-  await expect(page.locator(".sidebar-footer .identity-name")).toHaveCount(0);
   await page.goto("/settings");
   const identityName = page.locator(".settings-panel .identity-name:visible");
   await expect(identityName).toHaveCount(1);

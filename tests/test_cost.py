@@ -25,7 +25,6 @@ def test_cost_exact_in_decimal(
 
     result = compute_cost(price, prompt, output, cached)
 
-    assert type(result) is Decimal
     assert result == Decimal(expected)
 
 

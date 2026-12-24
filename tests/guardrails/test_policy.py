@@ -1,15 +1,27 @@
 import pytest
 
-from llm_gateway.guardrails.policy import ACTIONS, DEFAULTS, Action, GuardrailPolicy, Region
+from llm_gateway.guardrails.policy import DEFAULTS, Action, GuardrailPolicy, Region
 from llm_gateway.routing.policy import ModelPolicy
 
 
-@pytest.mark.parametrize("org", ACTIONS)
-@pytest.mark.parametrize("team", ACTIONS)
-def test_team_cannot_loosen_organization(org: Action, team: Action) -> None:
+@pytest.mark.parametrize(
+    ("org", "team", "expected"),
+    [
+        ("allow", "allow", "allow"),
+        ("block", "block", "block"),
+        ("redact", "redact", "redact"),
+        ("allow", "block", "block"),
+        ("block", "allow", "block"),
+        ("allow", "redact", "redact"),
+        ("redact", "allow", "redact"),
+        ("redact", "block", "block"),
+        ("block", "redact", "block"),
+    ],
+)
+def test_stricter_policy_wins(org: Action, team: Action, expected: Action) -> None:
     policy = GuardrailPolicy((("email", org),), (("email", team),))
 
-    assert policy.action("email") == max(org, team, key=ACTIONS.index)
+    assert policy.action("email") == expected
 
 
 def test_defaults_cannot_be_loosened() -> None:

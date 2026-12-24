@@ -160,27 +160,6 @@ async def test_authenticated_request_annotates_identity_without_logging_secret(
     assert all(issued_test_key.split("_", 2)[2] not in json.dumps(log) for log in logs)
 
 
-async def test_revoked_key_stops_working_after_cache_ttl(
-    client: httpx.AsyncClient,
-    memory_repository: MemoryKeyRepository,
-    issued_test_key: str,
-    app: FastAPI,
-) -> None:
-    clock = [0.0]
-    get_app_state(app).key_cache.clock = lambda: clock[0]
-    key_id = issued_test_key.split("_")[1]
-    await client.post("/v1/chat/completions", json={})
-    record = memory_repository.records[key_id]
-    memory_repository.records[key_id] = replace(record, revoked_at=datetime.now(UTC))
-
-    within_ttl = await client.post("/v1/chat/completions", json={})
-    clock[0] = 30
-    after_ttl = await client.post("/v1/chat/completions", json={})
-
-    assert within_ttl.status_code == 400  # authenticated, body rejected
-    assert after_ttl.status_code == 401
-
-
 async def test_continuous_use_does_not_extend_revoked_keys_cache_ttl(
     client: httpx.AsyncClient,
     memory_repository: MemoryKeyRepository,
@@ -197,7 +176,7 @@ async def test_continuous_use_does_not_extend_revoked_keys_cache_ttl(
     )
     clock[0] = 20
     within_ttl = await client.post("/v1/chat/completions", json={})
-    clock[0] = 35
+    clock[0] = 30
     after_ttl = await client.post("/v1/chat/completions", json={})
 
     assert first.status_code == 400

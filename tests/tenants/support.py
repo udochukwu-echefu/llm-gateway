@@ -8,10 +8,12 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from pydantic import SecretStr
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from llm_gateway.config import Settings
 from llm_gateway.main import create_app
 from llm_gateway.tenants.cache import VerifiedKeyCache
+from llm_gateway.tenants.repository import PostgresKeyRepository
 from tests.conftest import TEST_PEPPER, OfflineLimitService
 
 
@@ -45,11 +47,17 @@ class CliKey:
         return self.full_key.split("_")[1]
 
 
-def create_cli_key(database_url: str, *, expires_in_days: int | None = None) -> CliKey:
+async def create_cli_key(database_url: str, *, expires_in_days: int | None = None) -> CliKey:
     org = unique_name("cli")
     team = "team"
-    run_admin(database_url, "create-org", org)
-    run_admin(database_url, "create-team", org, team)
+    # Tenant creation has its own CLI test. Only launch the command under test here.
+    engine = create_async_engine(database_url)
+    try:
+        repo = PostgresKeyRepository(async_sessionmaker(engine, expire_on_commit=False))
+        await repo.create_org(org)
+        await repo.create_team(org, team)
+    finally:
+        await engine.dispose()
     expiry = ("--expires-in-days", str(expires_in_days)) if expires_in_days else ()
     full_key = run_admin(database_url, "create-key", org, team, "client", *expiry)
     return CliKey(org, team, full_key)

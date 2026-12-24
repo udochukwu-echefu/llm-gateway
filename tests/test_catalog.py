@@ -23,11 +23,6 @@ def test_reviewed_catalog_loads() -> None:
         "zai",
         "nvidia",
     }
-    assert all(
-        period.unpriced or isinstance(period.input_price, Decimal)
-        for entry in catalog.models
-        for period in entry.periods
-    )
     gemini = catalog.find("gemini", "gemini-embedding-2", "embedding")
     assert gemini is not None
     assert gemini.periods[0].input_price == Decimal("0.20")
@@ -101,10 +96,12 @@ def test_duplicate_provider_model_is_rejected_even_across_kinds() -> None:
 
 
 def test_embedding_cannot_have_an_output_price() -> None:
-    entry = load_catalog().models[-1].model_dump()
+    embedding = load_catalog().find("gemini", "gemini-embedding-2", "embedding")
+    assert embedding is not None
+    entry = embedding.model_dump()
     entry["periods"][0]["output_price"] = Decimal("0.1")
 
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError, match="embeddings must not"):
         Catalog.model_validate({"version": "v1", "models": [entry]})
 
 

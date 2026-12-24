@@ -30,10 +30,12 @@ async def test_every_rolling_minute_respects_rpm_plus_burst(
     await _simulate_clock(service, test_redis, monkeypatch, lambda: clock[0])
     rng = random.Random(120600 + burst)  # noqa: S311 -- reproducible arrival generation, not secrets
     # Saturated minute boundaries expose the former weighted-counter over-admission.
-    arrivals = [120 + i / 50 for i in range(12000)]
+    # Four minutes at twice the limit keeps even the slowest case saturated.
+    offsets = [i * 30 / rpm for i in range(8 * rpm)]
+    arrivals = [120 + offset for offset in offsets]
     arrivals += [rng.uniform(120, 360) for _ in range(rpm * 3)]
     arrivals += [float(t) for t in (120, 179, 180, 239, 240) for _ in range(burst * 3)]
-    traces = [[179.0] * rpm + [180 + i / 50 for i in range(12000)], sorted(arrivals)]
+    traces = [[179.0] * rpm + [180 + offset for offset in offsets], sorted(arrivals)]
     for trace in traces:
         admitted: deque[float] = deque()
         team = str(uuid.uuid4())
@@ -44,6 +46,7 @@ async def test_every_rolling_minute_respects_rpm_plus_burst(
                     admitted.popleft()
                 admitted.append(now)
                 assert len(admitted) <= rpm + burst
+        assert admitted, "denying every request would satisfy the upper bound"
 
 
 async def test_default_burst_and_next_slot_headers(

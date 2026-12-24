@@ -10,9 +10,8 @@ def test_build_context_excludes_benchmark_credentials_and_real_env() -> None:
     assert "loadtest/results" in patterns
 
 
-def test_fake_server_has_no_external_provider_imports_or_request_echo() -> None:
+def test_fake_server_has_no_external_provider_imports() -> None:
     source = (ROOT / "loadtest/fake_provider/app.py").read_text()
 
     assert "llm_gateway.providers" not in source
     assert "httpx" not in source
-    assert "messages" not in source

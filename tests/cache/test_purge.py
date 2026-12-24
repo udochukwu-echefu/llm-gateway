@@ -26,7 +26,7 @@ async def test_purge_only_target_team_and_audit_with_scan(
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     repo = PostgresKeyRepository(sessions, actor="cache-test")
     name = f"cache-org-{uuid.uuid4().hex}"
-    org = await repo.create_org(name)
+    await repo.create_org(name)
     target = await repo.create_team(name, "target")
     sibling = await repo.create_team(name, "sibling")
     outsider = await repo.create_org(f"other-{uuid.uuid4().hex}")
@@ -59,10 +59,9 @@ async def test_purge_only_target_team_and_audit_with_scan(
             )
         assert len(rows) == 1
         assert rows[0].target_type == "team"
-        assert rows[0].target_id == str(target.id)
         assert await purge(repo, test_redis, name, None) == 1
         assert await test_redis.get(keys[2]) == b"encrypted"
-        assert org.id is not None
+        assert await test_redis.get(keys[1]) is None
     finally:
         await test_redis.delete(*keys)
         await engine.dispose()

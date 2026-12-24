@@ -1,6 +1,6 @@
 """One route inventory and role matrix for every private endpoint."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 import pytest
@@ -18,7 +18,7 @@ class Case:
     platform_only: bool = False
     scoped: bool = True
     conditional: bool = False
-    viewer: Literal["read", "deny"] | None = None
+    viewer: Literal["read", "deny"] = field(kw_only=True)
 
 
 CASES = [
@@ -83,7 +83,6 @@ def test_matrix_covers_every_admin_route(admin_harness: AdminHarness) -> None:
         for method in operations
     }
     assert registered == {(case.method, case.route.split("?")[0]) for case in CASES}
-    assert all(case.viewer in {"read", "deny"} for case in CASES)
 
 
 @pytest.mark.parametrize(
@@ -132,7 +131,12 @@ async def test_authorization_matrix(admin_harness: AdminHarness, case: Case) -> 
     assert missing.status_code == 401
 
 
-@pytest.mark.parametrize("case", CASES, ids=lambda case: f"{case.method} {case.route}")
+# Both viewer roles always send If-Match, so conditional copies are identical here.
+@pytest.mark.parametrize(
+    "case",
+    [case for case in CASES if not case.conditional],
+    ids=lambda case: f"{case.method} {case.route}",
+)
 @pytest.mark.parametrize("scoped", [False, True], ids=["platform-viewer", "org-viewer"])
 async def test_viewer_authorization_matrix(
     admin_harness: AdminHarness, case: Case, scoped: bool

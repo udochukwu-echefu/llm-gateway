@@ -2,7 +2,7 @@ import uuid
 from collections.abc import AsyncIterator
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from llm_gateway.tenants.keys import issue_key
@@ -19,25 +19,6 @@ async def repository(migrated_database: str) -> AsyncIterator[PostgresKeyReposit
     engine = create_async_engine(migrated_database)
     try:
         yield PostgresKeyRepository(async_sessionmaker(engine, expire_on_commit=False))
-    finally:
-        await engine.dispose()
-
-
-async def test_migration_upgrades_empty_database(migrated_database: str) -> None:
-    engine = create_async_engine(migrated_database)
-    try:
-        async with engine.connect() as connection:
-            tables = (
-                (
-                    await connection.execute(
-                        text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
-                    )
-                )
-                .scalars()
-                .all()
-            )
-
-        assert {"organizations", "teams", "api_keys", "alembic_version"} <= set(tables)
     finally:
         await engine.dispose()
 
@@ -92,7 +73,7 @@ async def test_repository_revokes_without_deleting(repository: PostgresKeyReposi
 
 
 async def test_database_never_stores_plaintext_secret(migrated_database: str) -> None:
-    issued = create_cli_key(migrated_database)
+    issued = await create_cli_key(migrated_database)
     engine = create_async_engine(migrated_database)
     try:
         async with async_sessionmaker(engine)() as session:

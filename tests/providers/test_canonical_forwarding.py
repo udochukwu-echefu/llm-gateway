@@ -23,35 +23,28 @@ def test_forwarding_matrix_covers_every_canonical_field() -> None:
     assert set(CANONICAL_EMBEDDING_VALUES) == set(EmbeddingRequest.model_fields)
 
 
-@pytest.mark.parametrize(
-    ("provider_name", "parameter"),
-    [
-        (name, parameter)
-        for name, rejected in DOCUMENTED_CHAT_REJECTIONS.items()
-        for parameter in CANONICAL_CHAT_VALUES
-        if parameter not in rejected
-    ],
-)
-async def test_canonical_chat_parameter_is_forwarded(
+@pytest.mark.parametrize("provider_name", DOCUMENTED_CHAT_REJECTIONS)
+@pytest.mark.parametrize("stream", [False, True])
+async def test_canonical_chat_fields_are_forwarded(
     client: httpx.AsyncClient,
     upstream: respx.MockRouter,
     provider_name: ProviderName,
-    parameter: str,
+    stream: bool,
 ) -> None:
+    # Exercise both limit spellings separately. DeepSeek rejects them together.
+    excluded = DOCUMENTED_CHAT_REJECTIONS[provider_name] | {"provider_options"}
+    excluded |= {"max_completion_tokens"} if stream else {"max_tokens", "stream", "stream_options"}
+    fields = {k: v for k, v in CANONICAL_CHAT_VALUES.items() if k not in excluded}
+    if provider_name == "gemini":
+        fields["n"] = 2
     body = {
-        "messages": CANONICAL_CHAT_VALUES["messages"],
-        parameter: CANONICAL_CHAT_VALUES[parameter],
+        **fields,
         "model": f"{provider_name}/model",
+        "provider_options": CANONICAL_CHAT_VALUES["provider_options"],
     }
-    if parameter == "stream_options":
-        body["stream"] = True
-    if parameter == "top_logprobs":
-        body["logprobs"] = True
-    if parameter == "tool_choice":
-        body["tools"] = CANONICAL_CHAT_VALUES["tools"]
     wire = (
         httpx.Response(200, content=b"".join(sse(*STREAM, "[DONE]")))
-        if body.get("stream")
+        if stream
         else httpx.Response(200, json=COMPLETION)
     )
     route = upstream.post("/chat/completions").mock(return_value=wire)
@@ -59,38 +52,24 @@ async def test_canonical_chat_parameter_is_forwarded(
     response = await client.post("/v1/chat/completions", json=body)
 
     assert response.status_code == 200
-    sent = json.loads(route.calls.last.request.content)
-    if parameter == "provider_options":
-        assert sent["extension"] == provider_name
-        assert "provider_options" not in sent
-    elif parameter == "max_completion_tokens" and provider_name == "deepseek":
-        assert sent["max_tokens"] == CANONICAL_CHAT_VALUES[parameter]
-        assert parameter not in sent
-    else:
-        assert sent[parameter] == CANONICAL_CHAT_VALUES[parameter]
+    expected = {**fields, "extension": provider_name, "stream": stream}
+    if provider_name == "deepseek" and not stream:
+        expected["max_tokens"] = expected.pop("max_completion_tokens")
+    assert json.loads(route.calls.last.request.content) == expected
 
 
 @pytest.mark.parametrize("provider_name", ["gemini", "openai"])
-@pytest.mark.parametrize("parameter", CANONICAL_EMBEDDING_VALUES)
-async def test_canonical_embedding_parameter_is_forwarded(
+async def test_canonical_embedding_fields_are_forwarded(
     client: httpx.AsyncClient,
     upstream: respx.MockRouter,
     provider_name: ProviderName,
-    parameter: str,
 ) -> None:
     route = upstream.post("/embeddings").respond(200, json=EMBEDDINGS)
-    body = {
-        "input": "hello",
-        parameter: CANONICAL_EMBEDDING_VALUES[parameter],
-        "model": f"{provider_name}/embedding",
-    }
+    body = {**CANONICAL_EMBEDDING_VALUES, "model": f"{provider_name}/embedding"}
 
     response = await client.post("/v1/embeddings", json=body)
 
     assert response.status_code == 200
-    sent = json.loads(route.calls.last.request.content)
-    if parameter == "provider_options":
-        assert sent["extension"] == provider_name
-        assert "provider_options" not in sent
-    else:
-        assert sent[parameter] == CANONICAL_EMBEDDING_VALUES[parameter]
+    expected = {**CANONICAL_EMBEDDING_VALUES, "extension": provider_name}
+    del expected["provider_options"]
+    assert json.loads(route.calls.last.request.content) == expected

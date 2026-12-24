@@ -1366,3 +1366,18 @@ to finish before each navigation and tab change. The persona-switch browser test
 waits before changing pages and scope, after the org page finishes loading. The final
 scan still fails if any response body cannot be read, so waiting removes a timing race
 without making a missing response acceptable.
+
+### Running the regression suite once
+
+The default Python test run selects everything except paid live checks. CI supplies
+Postgres and Redis and fails if either test URL is missing. Running the two marked
+groups again repeated the same work. Both smoke jobs build their own environments
+on separate machines, so they can start alongside Python checks. All five jobs
+still have to pass for a green workflow.
+
+Provider tests compare the complete JSON sent upstream for each adapter, separating
+streaming from ordinary requests and keeping incompatible token limits apart.
+The Redis rate test still simulates four minutes, with arrivals at twice the
+configured rate plus boundary bursts. It checks both actual admission and the
+rolling limit. The browser suite runs the deliberate quota exhaustion last so it
+cannot delay a later sign-in.

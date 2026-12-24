@@ -62,18 +62,14 @@ jobs:
         run: uv run pyright
       - name: Apply migrations
         run: uv run alembic upgrade head
-      - name: Test
+      # The default selection includes db and redis. CI requires both services.
+      - name: Test (including Postgres and Redis)
         run: uv run pytest -q
       - name: Validate alert rules
         run: docker run --rm --entrypoint promtool -v "$PWD/observability/prometheus:/etc/prometheus:ro" prom/prometheus:v3.2.1 check rules /etc/prometheus/alerts.yml
-      - name: Database tests
-        run: uv run pytest -q -m db
-      - name: Redis tests
-        run: uv run pytest -q -m redis
 
   docker:
     runs-on: ubuntu-latest
-    needs: checks
     steps:
       - uses: actions/checkout@v7
       - name: Build image
@@ -100,7 +96,6 @@ jobs:
 
   loadtest-smoke:
     runs-on: ubuntu-latest
-    needs: checks
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7

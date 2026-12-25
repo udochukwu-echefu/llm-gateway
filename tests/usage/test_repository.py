@@ -1,6 +1,6 @@
 import uuid
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Literal
 
@@ -225,6 +225,7 @@ async def test_sql_report_aggregates_by_each_group_and_counts_missing_costs(
         assert len(report) == 1
         assert report[0]["requests"] == 2
         assert report[0]["usage_missing"] == 1
+        assert report[0]["tokens_incomplete"] is True
         assert report[0]["cost_usd"] == record.cost_usd
         assert report[0]["prompt_tokens"] == record.prompt_tokens
         assert await repository.report(org, "not-this-team", None, None, group_by) == []
@@ -264,6 +265,58 @@ async def test_unpriced_receipt_round_trips_and_is_counted_separately(
         assert rows[0]["unpriced"] == 1
         assert rows[0]["usage_missing"] == 0
         assert rows[0]["cost_usd"] is None
+    finally:
+        await engine.dispose()
+
+
+async def test_grouped_embedding_savings_and_cursor_pages(migrated_database: str) -> None:
+    from llm_gateway.tenants.models import Organization
+
+    record = await _linked_record(migrated_database)
+    engine = create_async_engine(migrated_database)
+    repo = PostgresUsageRepository(async_sessionmaker(engine, expire_on_commit=False))
+    hit = replace(
+        record,
+        outcome="cache_hit",
+        endpoint="embeddings",
+        completion_tokens=None,
+        cost_usd=Decimal(0),
+        cost_status="cached",
+        saved_usd=Decimal("1.23"),
+    )
+    try:
+        await repo.insert(
+            [
+                hit,
+                replace(hit, id=uuid.uuid4(), saved_usd=None),
+                replace(
+                    hit,
+                    id=uuid.uuid4(),
+                    model="Älpha",
+                    created_at=hit.created_at + timedelta(days=1),
+                ),
+            ]
+        )
+        async with repo.sessions() as session:
+            org = await session.scalar(
+                select(Organization.name).where(Organization.id == record.organization_id)
+            )
+        assert org is not None
+        team = (await repo.report(org, None, None, date.max, "team"))[0]
+        assert (team["cache_hits"], team["unpriced_cache_hits"], team["saved_usd"]) == (
+            3,
+            1,
+            Decimal("2.46"),
+        )
+        assert team["tokens_incomplete"] is False
+        for group in ("model", "day"):
+            all_rows = await repo.report(org, None, None, date.max, group)
+            first = await repo.report(org, None, None, date.max, group, limit=1)
+            second = await repo.report(
+                org, None, None, date.max, group, cursor=str(first[0]["group"]), limit=1
+            )
+            assert len(all_rows) == 2
+            assert first + second == all_rows
     finally:
         await engine.dispose()
 

@@ -27,3 +27,11 @@ test("usage aggregation follows every API cursor before showing totals", async (
   ]);
   expect(fetch.mock.calls[1][0]).toContain("cursor=model%2Fnext");
 });
+test("zero cursors are forwarded and a repeated cursor stops pagination", async () => {
+  const page = () => new Response(JSON.stringify({ data: [], next_cursor: 0 }));
+  const fetch = vi.fn().mockResolvedValueOnce(page()).mockResolvedValueOnce(page());
+  vi.stubGlobal("fetch", fetch);
+  await expect(allPages("/api/admin/orgs")).rejects.toThrow("repeated page cursor");
+  expect(fetch.mock.calls[1][0]).toContain("cursor=0");
+  expect(fetch).toHaveBeenCalledTimes(2);
+});

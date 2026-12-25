@@ -1,4 +1,5 @@
-import type { AuditEvent, KeyRecord, NamedResource } from "./contracts";
+import type { AuditEvent, KeyRecord, NamedResource, Page } from "./contracts";
+import { browserApi } from "./browser-api";
 import { allPages, loadUsage } from "./usage-data";
 import { summarize, combineGroups } from "./overview-totals";
 import { pico, compareMoney } from "./money";
@@ -6,7 +7,7 @@ export async function loadOverview() {
   // The API returns all orgs for platform keys and only the caller's org for org keys.
   const [orgs, events] = await Promise.all([
     allPages<NamedResource>("/api/admin/orgs"),
-    allPages<AuditEvent>("/api/admin/audit"),
+    browserApi<Page<AuditEvent>>("/api/admin/audit?order=desc&page_size=5"),
   ]);
   const organizations = await Promise.all(
     orgs.map(async (org) => {
@@ -46,6 +47,6 @@ export async function loadOverview() {
       .sort((a, b) => compareMoney(a.cost_usd, b.cost_usd))
       .slice(0, 5),
     closest,
-    recent: events.sort((a, b) => b.id - a.id).slice(0, 5),
+    recent: events.data,
   };
 }

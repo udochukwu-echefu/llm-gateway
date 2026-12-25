@@ -2,7 +2,7 @@
 
 import uuid
 from collections.abc import Sequence
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -82,6 +82,9 @@ class PostgresUsageRepository:
         since: date | None,
         until: date | None,
         group_by: Literal["team", "key", "model", "day"],
+        *,
+        cursor: str | None = None,
+        limit: int | None = None,
     ) -> list[dict[str, Any]]:
         from llm_gateway.tenants.models import Organization, Team
 
@@ -101,6 +104,14 @@ class PostgresUsageRepository:
             func.sum(UsageRow.cost_usd).label("cost_usd"),
             func.count().filter(UsageRow.outcome == "cache_hit").label("cache_hits"),
             func.sum(UsageRow.saved_usd).label("saved_usd"),
+            func.count()
+            .filter(UsageRow.outcome == "cache_hit", UsageRow.saved_usd.is_(None))
+            .label("unpriced_cache_hits"),
+            func.bool_or(
+                UsageRow.prompt_tokens.is_(None)
+                | ((UsageRow.endpoint == "chat") & UsageRow.completion_tokens.is_(None))
+                | UsageRow.cost_status.in_(("usage_missing", "stream_incomplete"))
+            ).label("tokens_incomplete"),
             func.count().filter(UsageRow.cost_status == "usage_missing").label("usage_missing"),
             func.count().filter(UsageRow.cost_status == "unpriced").label("unpriced"),
             func.count()
@@ -119,9 +130,14 @@ class PostgresUsageRepository:
         if since is not None:
             query = query.where(UsageRow.created_at >= datetime.combine(since, time.min, UTC))
         if until is not None:
+            query = query.where(UsageRow.created_at <= datetime.combine(until, time.max, UTC))
+        if cursor is not None:
             query = query.where(
-                UsageRow.created_at < datetime.combine(until + timedelta(days=1), time.min, UTC)
+                group > (date.fromisoformat(cursor) if group_by == "day" else cursor)
             )
+        query = query.group_by(group).order_by(group)
+        if limit is not None:
+            query = query.limit(limit)
         async with self.sessions() as session:
-            rows = (await session.execute(query.group_by(group).order_by(group))).mappings().all()
+            rows = (await session.execute(query)).mappings().all()
         return [dict(row) for row in rows]

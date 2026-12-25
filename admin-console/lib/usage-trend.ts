@@ -1,14 +1,17 @@
 import type { Usage } from "./contracts";
 
+export function hasIncompleteTokens(row: Usage): boolean {
+  return (
+    row.tokens_incomplete ??
+    (row.prompt_tokens === null ||
+      row.completion_tokens === null ||
+      row.usage_missing > 0 ||
+      row.stream_incomplete > 0)
+  );
+}
+
 export function dailyTokens(row: Usage): number | null {
-  if (
-    row.prompt_tokens === null ||
-    row.completion_tokens === null ||
-    row.usage_missing > 0 ||
-    row.stream_incomplete > 0
-  )
-    return null;
-  return row.prompt_tokens + row.completion_tokens;
+  return hasIncompleteTokens(row) ? null : (row.prompt_tokens ?? 0) + (row.completion_tokens ?? 0);
 }
 
 export function trendSegments(values: (number | null)[]): string[] {

@@ -46,6 +46,9 @@ export interface Usage {
   cost_usd: string | null;
   saved_usd: string | null;
   cache_hits: number;
+  unpriced?: number;
+  tokens_incomplete?: boolean;
+  unpriced_cache_hits?: number;
   usage_missing: number;
   stream_incomplete: number;
 }

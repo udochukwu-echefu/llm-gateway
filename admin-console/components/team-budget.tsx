@@ -5,6 +5,7 @@ import { MoneyValue } from "./money-value";
 import { currentMonth, allPages } from "@/lib/usage-data";
 import { useEffect, useState } from "react";
 import { pico, budgetPercent } from "@/lib/money";
+import { unpricedRequests } from "@/lib/overview-totals";
 import { useResource } from "./use-resource";
 import { DataState } from "./data-state";
 import { MutationForm } from "./mutation-form";
@@ -95,10 +96,9 @@ export function TeamBudget({
               Alert threshold: {budget.data.effective.alert_at} of budget ·{" "}
               {budget.data.overrides.usd === null ? "Default" : "Override"}
             </p>
-            {row && (row.usage_missing + row.stream_incomplete > 0 || spend === null) && (
+            {row && (unpricedRequests(row) > 0 || spend === null) && (
               <p className="warning">
-                Unpriced usage: {row.usage_missing + row.stream_incomplete} requests. Actual spend
-                is not fully known.
+                Unpriced usage: {unpricedRequests(row)} requests. Actual spend is not fully known.
               </p>
             )}
           </div>

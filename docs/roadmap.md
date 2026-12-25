@@ -23,6 +23,10 @@ Each step ends with tests, docs and a working gateway.
 | 15 | Console requests, analytics, settings, models/provider health, search, CSV, shared controls and complete synthetic demo coverage | Implemented on `feat/step-15-console-completeness`; review fixes: bounded screenshot history, readable metrics/CSV, selectable series and log latency; awaiting review |
 | 16 | Public viewer demo, server-side Explore sign-in, read-only console, fake-only portable appliance and InstaCloud deployment runbook | Approved; friendly visitor identities, wrapping sidebar names and revision-checked appliance tests added; local appliance targets met, lazy wake top-up and in-memory boot keys; live on InstaCloud (owner deployment, 2026-10-01) |
 
+The gateway review corrected stream completion, disconnect handling and shutdown
+accounting. Console usage reports now expose partial totals and the Overview reads
+only the five latest audit events. Demo budget refreshes use the current UTC month.
+
 Step 16b addresses the first deployment: standard-base64 cache keys, redacted child logs,
 committed-code staging and the tested owner deployment runbook.
 

@@ -3,6 +3,7 @@ import { SortableTable } from "./sortable-table";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { loadOverview } from "@/lib/overview-data";
+import { unpricedRequests } from "@/lib/overview-totals";
 import { currentMonth } from "@/lib/usage-data";
 import { MoneyValue } from "./money-value";
 import { UsageEmpty } from "./usage-empty";
@@ -119,7 +120,7 @@ export function Overview() {
                         <td>{row.requests}</td>
                         <td>
                           <MoneyValue value={row.cost_usd} />
-                          {row.usage_missing + row.stream_incomplete > 0 && (
+                          {unpricedRequests(row) > 0 && (
                             <small className="warning">Plus unpriced usage</small>
                           )}
                         </td>

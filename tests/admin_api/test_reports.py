@@ -7,6 +7,28 @@ from tests.admin_api.conftest import AdminHarness
 pytestmark = pytest.mark.db
 
 
+async def test_recent_audit_paginates_backwards_and_keeps_the_default_order(
+    admin_harness: AdminHarness,
+) -> None:
+    h = admin_harness
+    path = "/admin/v1/audit"
+    headers = h.headers(h.org_key)
+    chronological = await h.client.get(path, params={"until": "9999-12-31"}, headers=headers)
+    assert chronological.status_code == 200
+    ids = [row["id"] for row in chronological.json()["data"]]
+    assert ids == sorted(ids)
+    assert len(ids) >= 2
+    params = {"order": "desc", "page_size": "1"}
+    latest = (await h.client.get(path, params=params, headers=headers)).json()
+    previous = (
+        await h.client.get(
+            path, params={**params, "cursor": latest["next_cursor"]}, headers=headers
+        )
+    ).json()
+    assert [latest["data"][0]["id"], previous["data"][0]["id"]] == ids[:-3:-1]
+    assert latest["total"] == previous["total"] == len(ids)
+
+
 async def test_unpriced_usage_is_json_null(
     admin_harness: AdminHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:

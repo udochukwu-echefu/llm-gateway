@@ -148,3 +148,31 @@ async def test_null_stream_options_still_requests_usage(
 
     assert response.status_code == 200
     assert parse_events(response.text)[-1] == "[DONE]"
+
+
+@pytest.mark.parametrize("provider_name", ["openai"])
+@pytest.mark.parametrize("finish_second", [False, True])
+async def test_eof_needs_a_finish_for_each_requested_choice(
+    client: httpx.AsyncClient, upstream: respx.MockRouter, finish_second: bool
+) -> None:
+    def choice(index: int, reason: str | None) -> dict[str, object]:
+        return {**STREAM[0], "choices": [{"index": index, "delta": {}, "finish_reason": reason}]}
+
+    chunks = [choice(1, None), choice(0, "stop"), choice(0, "stop")]
+    if finish_second:
+        chunks.append(choice(1, "length"))
+    upstream.post("/chat/completions").respond(200, content=b"".join(sse(*chunks)))
+    response = await client.post(
+        "/v1/chat/completions",
+        json={
+            "model": "openai/model",
+            "messages": [{"role": "user", "content": "Hi"}],
+            "stream": True,
+            "n": 2,
+        },
+    )
+    last = parse_events(response.text)[-1]
+    if finish_second:
+        assert last == "[DONE]"
+    else:
+        assert last["error"]["code"] == "upstream_stream_truncated"

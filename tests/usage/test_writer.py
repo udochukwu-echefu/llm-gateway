@@ -214,10 +214,13 @@ async def test_shutdown_timeout_counts_inflight_record_as_lost() -> None:
     writer.start()
     writer.enqueue(sample_record())
     await entered.wait()
+    writer.enqueue(sample_record())
 
     await writer.stop(0.01)
+    await writer.stop()
 
-    assert writer.lost == 1
+    assert writer.lost == 2
+    assert writer.queue.empty()
     assert writer.flushed == 0
 
 

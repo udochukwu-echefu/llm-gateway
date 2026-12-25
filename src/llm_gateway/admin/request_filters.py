@@ -80,10 +80,13 @@ def encode_cursor(created: datetime, row_id: uuid.UUID) -> str:
 
 def decode_cursor(value: str) -> tuple[datetime, uuid.UUID]:
     try:
-        created, row_id = json.loads(base64.b64decode(value, altchars=b"-_", validate=True))
-        timestamp = datetime.fromisoformat(created)
+        match json.loads(base64.b64decode(value, altchars=b"-_", validate=True)):
+            case [str(created), str(row_id)]:
+                timestamp = datetime.fromisoformat(created)
+            case _:
+                raise ValueError("Expected a timestamp and a request ID")
         if timestamp.tzinfo is None:
             raise ValueError("Missing zone")
         return timestamp, uuid.UUID(row_id)
-    except (ValueError, TypeError, KeyError) as exc:
+    except ValueError as exc:
         raise ValueError("Invalid request cursor") from exc

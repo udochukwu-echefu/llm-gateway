@@ -244,11 +244,16 @@ class AdminService:
         since: date | None,
         until: date | None,
         group_by: Literal["team", "key", "model", "day"],
+        *,
+        cursor: str | None = None,
+        limit: int | None = None,
     ) -> list[dict[str, Any]]:
         await self.authorize_org(org)
         if since is not None and until is not None and since > until:
             raise ValueError("since must be on or before until")
-        return await self.usage_repository.report(org, team, since, until, group_by)
+        return await self.usage_repository.report(
+            org, team, since, until, group_by, cursor=cursor, limit=limit
+        )
 
     async def purge_cache(self, org: str, team: str | None, client: Redis) -> int:
         if self.organization_id is not None:
@@ -264,6 +269,8 @@ class AdminService:
         until: date | None = None,
         actor: str | None = None,
         target_type: str | None = None,
+        *,
+        order: Literal["asc", "desc"] = "asc",
     ) -> list[AuditEvent]:
         from llm_gateway.admin.service.audit_query import audit_query
 
@@ -271,9 +278,14 @@ class AdminService:
             self.role, self.organization_id, since, until, action, actor, target_type
         )
         if cursor is not None:
-            query = query.where(AuditEvent.id > cursor)
+            query = query.where(
+                AuditEvent.id < cursor if order == "desc" else AuditEvent.id > cursor
+            )
+        query = query.order_by(AuditEvent.id.desc() if order == "desc" else AuditEvent.id).limit(
+            limit
+        )
         async with self.sessions() as session:
-            return list((await session.scalars(query.order_by(AuditEvent.id).limit(limit))).all())
+            return list((await session.scalars(query)).all())
 
     async def audit_count(
         self,

@@ -28,18 +28,20 @@ async def chat_completions(request: Request) -> Response:
     chat = chat.model_copy(update={"model": execution.requested_model})
     guardrails = begin_guardrails(request)
     chat = await inspect_large(lambda: guardrails.protect_input(chat), chat)
-    result, cache_result = await execute_with_cache(
+    result, cache_result = await until_disconnected(
         request,
-        chat,
-        execution,
-        "chat",
-        ChatCompletion,
-        lambda: guarded_call(
-            guardrails,
-            lambda: until_disconnected(
-                request, lambda: state.resilience.execute_chat(chat, execution)
-            ),
+        lambda: execute_with_cache(
+            request,
+            chat,
             execution,
+            "chat",
+            ChatCompletion,
+            partial(
+                guarded_call,
+                guardrails,
+                partial(state.resilience.execute_chat, chat, execution),
+                execution,
+            ),
         ),
     )
     headers = {**execution.headers, "x-lgw-cache": cache_result}

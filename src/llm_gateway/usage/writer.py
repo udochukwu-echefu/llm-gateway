@@ -46,8 +46,7 @@ class UsageWriter:
         self.flushed = 0
         self._task: asyncio.Task[None] | None = None
         self._stop = asyncio.Event()
-        self._working = False
-        self._inflight = 0
+        self._accepted = 0
         self._pending: dict[uuid.UUID, UsageRecord] = {}
         self._settlement_lock = asyncio.Lock()
 
@@ -59,6 +58,7 @@ class UsageWriter:
             if not self.accepting:
                 raise asyncio.QueueFull
             self.queue.put_nowait(record)
+            self._accepted += 1
             if record.cost_status == "priced" and record.cost_usd is not None:
                 self._pending[record.id] = record
         except asyncio.QueueFull:
@@ -84,8 +84,11 @@ class UsageWriter:
                 self._task.cancel()
                 with suppress(asyncio.CancelledError):
                     await self._task
-        remaining = self.queue.qsize()
-        self._record_loss(remaining + self._inflight)
+        # A cancelled queue reader may already hold a receipt that never reached the sink.
+        self._record_loss(self._accepted - self.flushed - self.lost)
+        self._pending.clear()
+        while not self.queue.empty():
+            self.queue.get_nowait()
         log.info("usage_writer_stopped", flushed=self.flushed, lost=self.lost + self.dropped)
 
     async def spend_snapshot(
@@ -121,7 +124,6 @@ class UsageWriter:
             if first is None:
                 continue
             batch = [first]
-            self._working = True
             deadline = self.clock() + self.interval
             while len(batch) < self.batch_size:
                 remaining = deadline - self.clock()
@@ -134,19 +136,11 @@ class UsageWriter:
                     batch.append(next_record)
                 except TimeoutError:
                     break
-            self._inflight = len(batch)
-            try:
-                async with self._settlement_lock:
-                    flushed = await self._flush(batch)
-                    if flushed:
-                        for record in batch:
-                            self._pending.pop(record.id, None)
-            except asyncio.CancelledError:
-                self._record_loss(len(batch))
-                raise
-            finally:
-                self._inflight = 0
-                self._working = False
+            async with self._settlement_lock:
+                flushed = await self._flush(batch)
+                if flushed:
+                    for record in batch:
+                        self._pending.pop(record.id, None)
 
     async def _next(self, wait_seconds: float) -> UsageRecord | None:
         if not self.accepting:

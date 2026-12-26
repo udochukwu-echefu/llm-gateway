@@ -123,7 +123,7 @@ async def migrate() -> None:
 
 async def main(stage: str) -> None:
     # Validate secrets and URLs before database I/O. Never read a mounted developer .env.
-    settings = Settings(_env_file=None)  # pyright: ignore[reportCallIssue]  # runtime env supplies configuration
+    Settings(_env_file=None)  # pyright: ignore[reportCallIssue]  # runtime env supplies configuration
     engine = create_async_engine(os.environ["GATEWAY_DATABASE_URL"])
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     pepper = os.environ["GATEWAY_API_KEY_PEPPER"].encode()
@@ -146,7 +146,6 @@ async def main(stage: str) -> None:
             send_boot_keys(keys, int(os.environ["DEMO_BOOT_KEY_FD"]))
         else:
             raise ValueError("Unknown appliance boot stage.")
-        settings.validate_demo_providers()
     finally:
         await engine.dispose()
 

@@ -3,7 +3,7 @@
 import base64
 import binascii
 import os
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import SplitResult, parse_qsl, urlencode, urlsplit, urlunsplit
 
 FAKE_URL = "http://127.0.0.1:18000/v1"
 PROVIDERS = ("groq", "deepseek", "gemini", "openai", "zai", "nvidia")
@@ -20,7 +20,7 @@ def appliance_environment(source: dict[str, str] | None = None) -> dict[str, str
         _validate_secrets(env)
         database = normalize_database_url(env.get("DATABASE_URL", ""))
         redis = urlsplit(env.get("REDIS_URL", ""))
-        if redis.scheme not in {"redis", "rediss"} or not redis.hostname:
+        if redis.scheme not in {"redis", "rediss"} or not _valid_host(redis):
             raise ValueError("Bind a valid REDIS_URL to the appliance.")
         _validate_origin(env.get("ADMIN_CONSOLE_ORIGIN", ""))
         _reject_unsafe_overrides(env)
@@ -49,11 +49,16 @@ def appliance_environment(source: dict[str, str] | None = None) -> dict[str, str
     return env
 
 
+def _valid_host(url: SplitResult) -> bool:
+    # Accessing .port also validates the range and rejects nonnumeric ports.
+    return bool(url.hostname) and not url.netloc.endswith(":") and url.port != 0
+
+
 def normalize_database_url(value: str) -> str:
     try:
         url = urlsplit(value)
         if url.scheme not in {"postgres", "postgresql", "postgresql+asyncpg"} or not (
-            url.hostname and url.username and url.password and url.path.strip("/")
+            _valid_host(url) and url.username and url.password and url.path.strip("/")
         ):
             raise ValueError
         # asyncpg uses `ssl`, while libpq credential bindings commonly use `sslmode`.
@@ -79,7 +84,7 @@ def _validate_origin(value: str) -> None:
     origin = urlsplit(value)
     if (
         origin.scheme not in {"http", "https"}
-        or not origin.hostname
+        or not _valid_host(origin)
         or origin.username
         or origin.password
         or origin.query

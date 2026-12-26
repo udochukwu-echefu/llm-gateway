@@ -39,6 +39,10 @@ def test_appliance_internal_listeners_bind_only_loopback(monkeypatch: pytest.Mon
         {"PORT": "synthetic-secret"},
         {"DATABASE_URL": "invalid-secret"},
         {"REDIS_URL": "http://invalid-secret"},
+        {"REDIS_URL": "redis://example.invalid:0"},
+        {"REDIS_URL": "redis://example.invalid:"},
+        {"DATABASE_URL": "postgres://demo:fake@db.invalid:99999/demo"},
+        {"ADMIN_CONSOLE_ORIGIN": "https://example.invalid:invalid-secret"},
         {"GATEWAY_ADMIN_API__HOST": "0.0.0.0"},  # noqa: S104 -- rejected unsafe configuration
         {"GATEWAY_PROVIDERS__OPENAI__BASE_URL": "https://api.openai.com/v1"},
         {"GATEWAY_PROVIDERS": '{"openai":{"base_url":"https://invalid-secret"}}'},

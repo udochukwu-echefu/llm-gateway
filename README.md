@@ -577,6 +577,10 @@ The benchmark ignores .env and uses only a fake provider.
 
 ## Development
 
+Both smoke commands require complete measurements, no unexpected errors, no dropped
+iterations and a gateway p99 below 50 ms. A malformed timing row cannot count toward
+coverage. Run the fake-provider check with `uv run python -m loadtest.smoke`.
+
 Use Node 24.15.0 from `admin-console/.nvmrc` alongside the locked Python tools.
 The Python suite checks generated secrets against the console's real startup schema,
 so install its locked runtime dependencies before running pytest:
@@ -950,7 +954,8 @@ This project is [MIT licensed](LICENSE).
 
 The animation engines in `admin-console/components/search-visuals/` are adapted from
 MIT-licensed thinking-orbs 0.3.2 and voice-glow 0.2.1 by Jakub Antalik. Their
-existing license headers remain in those files.
+existing license headers remain in those files. The console and appliance images also ship
+the [DevClub license](admin-console/public/licenses/devclub-components.txt) alongside the server.
 
 ## Resilience and approved fallback
 

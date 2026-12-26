@@ -1405,3 +1405,20 @@ When shutdown interrupts a receipt write, the writer counts accepted receipts
 that have neither reached storage nor already been counted as lost. The demo's
 budget refresh compares only the current UTC month's spend with a positive
 configured budget. A zero budget keeps synthetic traffic unlimited.
+
+### Preventing stale results and misleading measurements
+
+The console assigns each page request a number. Refreshing or changing a filter
+advances the number. When the server responds, only the current request can update
+the list. That keeps older rows out of a newly filtered page. The key inventory
+owns its request so opening a team no longer fetches its keys twice.
+
+Two detectors can find private text in overlapping parts of a message. The gateway
+combines those ranges before replacing them. That covers the entire match and lets
+the response restore the original text once.
+
+The benchmark compares the number of usable access records with the number of HTTP
+requests. A missing or invalid time leaves the measurement incomplete. Histogram
+buckets count all observations up to each boundary, so their counts must never
+decrease. We check the entire histogram before reporting even a low percentile.
+Both smoke commands use the same pass criteria.

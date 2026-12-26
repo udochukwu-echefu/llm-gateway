@@ -49,6 +49,12 @@ scaling, guardrails, streaming, accounting, memory and idle-path distributions.
 Post-audit polish and Dependabot runtime ignore rules are merged. The browser response
 capture fix is ready to merge after review.
 
+### Reliability review
+
+- [x] Keep the most recent console results when an older request resolves late.
+- [x] Validate demo connection ports and reject non-finite budgets and timeouts.
+- [x] Verify stream timing with a controlled clock and count integration tests once in CI.
+
 ## Targets (SLOs) we'll load-test against in step 12
 
 - Gateway overhead (time added on top of the provider): under 10 ms at p99, excluding

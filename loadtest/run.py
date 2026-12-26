@@ -196,17 +196,19 @@ def main() -> None:
     result = run_scenario(args.scenario)
     if args.scenario == "smoke":
         for run in result["runs"]:
-            p99 = run["overhead_ms"]["p99"]
-            if (
-                p99 is None
-                or p99 >= 50
-                or run["error_rate"]
-                or run["dropped_iterations"]
-                or not run["measurement_complete"]
-            ):
-                raise SystemExit(
-                    "Smoke failed: missing/excessive overhead, errors or dropped iterations"
-                )
+            check_smoke(run)
+
+
+def check_smoke(run: dict[str, Any]) -> None:
+    p99 = run["overhead_ms"]["p99"]
+    if (
+        p99 is None
+        or p99 >= 50
+        or run["error_rate"]
+        or run["dropped_iterations"]
+        or not run["measurement_complete"]
+    ):
+        raise SystemExit("Smoke failed: missing/excessive overhead, errors or dropped iterations")
 
 
 def _ramp(scenario: str, replicas: int, repetition: int) -> dict[str, Any]:

@@ -11,9 +11,10 @@ from loadtest.runtime import ROOT
 
 
 def environment() -> dict[str, object]:
+    revision = _git("rev-parse", "HEAD")
     return {
-        "tooling_commit": _git("rev-parse", "HEAD"),
-        "app_commit": _git("rev-parse", "HEAD"),
+        "tooling_commit": revision,
+        "app_commit": revision,
         "app_source_sha256": source_hash(ROOT / "src"),
         "catalog_sha256": hashlib.sha256((ROOT / "catalog/models.toml").read_bytes()).hexdigest(),
         "uv_lock_sha256": hashlib.sha256((ROOT / "uv.lock").read_bytes()).hexdigest(),

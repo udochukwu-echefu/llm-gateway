@@ -6,14 +6,22 @@ from collections.abc import Mapping, Sequence
 
 def histogram_quantile(buckets: Mapping[float, float], quantile: float) -> float | None:
     """Interpolate cumulative bucket deltas the same way as classic Prometheus histograms."""
-    total = buckets.get(math.inf, 0)
+    if not buckets:
+        return None
+    if math.inf not in buckets:
+        raise ValueError("Histogram is missing its infinite bucket")
+    ordered = sorted(buckets.items())
+    previous = 0.0
+    for _, count in ordered:
+        if not math.isfinite(count) or count < previous:
+            raise ValueError("Histogram buckets must be cumulative")
+        previous = count
+    total = buckets[math.inf]
     if total <= 0:
         return None
     rank = quantile * total
     previous_bound = previous_count = 0.0
-    for bound, count in sorted(buckets.items()):
-        if count < previous_count:
-            raise ValueError("Histogram buckets must be cumulative")
+    for bound, count in ordered:
         if count >= rank:
             if math.isinf(bound):
                 return previous_bound
@@ -23,7 +31,7 @@ def histogram_quantile(buckets: Mapping[float, float], quantile: float) -> float
                 (rank - previous_count) / (count - previous_count)
             )
         previous_bound, previous_count = bound, count
-    raise ValueError("Histogram is missing its infinite bucket")
+    raise ValueError("Quantile exceeds histogram range")
 
 
 def capacity_passes(overhead_p99_ms: float | None, error_rate: float, dropped: int) -> bool:

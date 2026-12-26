@@ -1,23 +1,7 @@
 """Inspect durable admission times without conflating fixed buckets and rolling minutes."""
 
-import json
 from collections import Counter
 from collections.abc import Sequence
-
-from loadtest.runtime import compose
-
-
-def rpm_observation(org: str) -> dict[str, object]:
-    if not org.startswith("loadtest-") or not all(c.isalnum() or c == "-" for c in org):
-        raise ValueError("Only generated benchmark organization names are accepted")
-    sql = f"""SELECT coalesce(json_agg(extract(epoch FROM u.created_at)
-        ORDER BY u.created_at), '[]'::json) FROM usage_records u
-        JOIN organizations o ON o.id = u.organization_id
-        WHERE o.name = '{org}' AND u.outcome = 'success'"""  # noqa: S608 -- generated names exclude SQL syntax
-    output = compose(
-        "exec", "-T", "postgres", "psql", "-U", "gateway", "-d", "gateway_loadtest", "-Atc", sql
-    )
-    return inspect_times(json.loads(output), 600)
 
 
 def inspect_times(times: Sequence[float], limit: int, *, burst: int = 0) -> dict[str, object]:

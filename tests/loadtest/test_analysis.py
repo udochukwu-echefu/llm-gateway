@@ -24,6 +24,12 @@ def test_empty_histogram_is_missing_not_zero() -> None:
     assert not capacity_passes(None, 0, 0)
 
 
+@pytest.mark.parametrize("buckets", [{1.0: 20}, {1.0: 20, 2.0: 19, math.inf: 21}])
+def test_invalid_tail_invalidates_even_a_low_percentile(buckets: dict[float, float]) -> None:
+    with pytest.raises(ValueError, match="Histogram"):
+        histogram_quantile(buckets, 0.5)
+
+
 def test_counter_reset_is_rejected() -> None:
     with pytest.raises(ValueError, match="Counter reset"):
         overhead({"bucket:+Inf": 10}, {"bucket:+Inf": 1})

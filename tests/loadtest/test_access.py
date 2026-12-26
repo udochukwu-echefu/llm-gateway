@@ -11,6 +11,11 @@ def test_access_uses_run_id_and_ignores_other_logs(monkeypatch: pytest.MonkeyPat
                 '{"event":"request","request_id":"run-request-1","overhead_ms":1.234567,"key_cache":"hit"}',
                 '{"event":"request","request_id":"run-warmup-request-1","overhead_ms":99}',
                 "other",
+                "null",
+                '{"event":"request","request_id":null}',
+                '{"event":"request","request_id":"run-request-2","overhead_ms":null}',
+                '{"event":"request","request_id":"run-request-3","overhead_ms":-1}',
+                '{"event":"request","request_id":"run-request-4","overhead_ms":NaN}',
             ]
         )
 

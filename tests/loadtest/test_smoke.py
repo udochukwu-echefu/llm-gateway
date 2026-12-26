@@ -7,14 +7,15 @@ from loadtest.smoke import main
 
 
 @pytest.mark.parametrize(
-    ("p99", "errors", "dropped"),
-    [(None, 0, 0), (50, 0, 0), (1, 0.001, 0), (1, 0, 1)],
+    ("p99", "errors", "dropped", "complete"),
+    [(None, 0, 0, True), (50, 0, 0, True), (1, 0.001, 0, True), (1, 0, 1, True), (1, 0, 0, False)],
 )
 def test_ci_smoke_fails_closed_for_missing_metrics_errors_and_overload(
     monkeypatch: pytest.MonkeyPatch,
     p99: float | None,
     errors: float,
     dropped: int,
+    complete: bool,
 ) -> None:
     monkeypatch.setattr("loadtest.smoke.setup", Mock())
     monkeypatch.setattr("loadtest.smoke.validate_streams", Mock())
@@ -22,7 +23,7 @@ def test_ci_smoke_fails_closed_for_missing_metrics_errors_and_overload(
         "overhead_ms": {"p99": p99},
         "error_rate": errors,
         "dropped_iterations": dropped,
-        "measurement_complete": True,
+        "measurement_complete": complete,
     }
     monkeypatch.setattr("loadtest.smoke.run_once", Mock(return_value=result))
 

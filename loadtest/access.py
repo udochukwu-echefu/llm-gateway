@@ -3,7 +3,7 @@
 import json
 import math
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, cast
 
 from loadtest.runtime import REPLICAS, compose
 
@@ -13,11 +13,23 @@ def access_rows(artifact: str, start: float, replicas: int) -> list[dict[str, An
     rows: list[dict[str, Any]] = []
     for line in output.splitlines():
         try:
-            row = json.loads(line)
+            data = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if row.get("event") == "request" and row.get("request_id", "").startswith(
-            artifact + "-request-"
+        if not isinstance(data, dict):
+            continue
+        row = cast(dict[str, object], data)
+        if row.get("event") != "request":
+            continue
+        request_id = row.get("request_id")
+        overhead = row.get("overhead_ms")
+        if (
+            isinstance(request_id, str)
+            and request_id.startswith(artifact + "-request-")
+            and isinstance(overhead, (float, int))
+            and not isinstance(overhead, bool)
+            and math.isfinite(overhead)
+            and overhead >= 0
         ):
             rows.append(
                 {

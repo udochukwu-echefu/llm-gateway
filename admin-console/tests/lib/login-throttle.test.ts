@@ -18,6 +18,7 @@ test("client-supplied forwarded IP is ignored unless proxy hops are explicitly t
   expect(clientAddress("127.0.0.1", "198.51.100.8")).toBe("127.0.0.1");
   expect(clientAddress("::ffff:127.0.0.1", "198.51.100.8")).toBe("127.0.0.1");
   expect(clientAddress("127.0.0.1", "spoofed, 198.51.100.8, 192.0.2.10", 2)).toBe("198.51.100.8");
+  expect(clientAddress("127.0.0.1", "fe80::1%en0", 1)).toBe("127.0.0.1");
   expect(clientAddress("127.0.0.1", "invalid", 1)).toBe("127.0.0.1");
   expect(clientAddress("127.0.0.1", "198.51.100.8", 2)).toBe("127.0.0.1");
 });

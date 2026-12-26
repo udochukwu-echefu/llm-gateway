@@ -3,7 +3,7 @@ import { isIP } from "node:net";
 export const CLIENT_ADDRESS_HEADER = "x-console-client-address";
 
 export function normalizeAddress(address) {
-  if (typeof address !== "string" || !isIP(address)) return null;
+  if (typeof address !== "string" || address.includes("%") || !isIP(address)) return null;
   if (address.startsWith("::ffff:") && isIP(address.slice(7)) === 4) return address.slice(7);
   if (isIP(address) === 6) return new URL(`http://[${address}]`).hostname.slice(1, -1);
   return address;

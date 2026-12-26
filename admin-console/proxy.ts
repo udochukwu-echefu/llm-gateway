@@ -25,7 +25,13 @@ export async function proxy(request: NextRequest) {
           session.adminKey!,
           config.DEMO_MODE,
         );
-        headers.set("x-console-identity", JSON.stringify(identity));
+        headers.set(
+          "x-console-identity",
+          JSON.stringify(identity).replace(
+            /[\u007f-\uffff]/g,
+            (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
+          ),
+        );
         response = NextResponse.next({ request: { headers } });
         await refreshProxySession(request, response, config.ADMIN_CONSOLE_SESSION_SECRET, identity);
       } catch (error) {

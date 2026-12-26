@@ -39,6 +39,9 @@ export function TeamBudget({
   }, [orgBase]);
   const row = usage?.find((r) => r.group === team);
   const spend = row ? row.cost_usd : "0";
+  const state = budget.data
+    ? budgetState(spend, budget.data.effective.usd, budget.data.effective.alert_at)
+    : "unknown";
   return (
     <section className="panel">
       <h2>Monthly budget</h2>
@@ -61,33 +64,9 @@ export function TeamBudget({
                 )}
               </span>
             </p>
-            <p
-              className={
-                budgetState(spend, budget.data.effective.usd, budget.data.effective.alert_at) ===
-                "over"
-                  ? "danger"
-                  : "warning"
-              }
-            >
-              {
-                budgetLabels[
-                  budgetState(spend, budget.data.effective.usd, budget.data.effective.alert_at)
-                ]
-              }
-            </p>
+            <p className={state === "over" ? "danger" : "warning"}>{budgetLabels[state]}</p>
             <progress
-              className={
-                budgetState(spend, budget.data.effective.usd, budget.data.effective.alert_at) ===
-                "over"
-                  ? "danger"
-                  : budgetState(
-                        spend,
-                        budget.data.effective.usd,
-                        budget.data.effective.alert_at,
-                      ) === "warning"
-                    ? "warning"
-                    : ""
-              }
+              className={state === "over" ? "danger" : state === "warning" ? "warning" : ""}
               max="100"
               value={spend !== null ? budgetPercent(spend, budget.data.effective.usd) : 0}
               aria-label="Monthly budget used"

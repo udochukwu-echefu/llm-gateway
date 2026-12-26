@@ -70,8 +70,7 @@ export function Organisations() {
           </table>
         ) : (
           <p className="empty">
-            No organisations yet. Create your first organisation using the form above. Create one to
-            get started.
+            No organisations yet. Create your first organisation using the form above.
           </p>
         )}
         <PageCount

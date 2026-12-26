@@ -110,8 +110,11 @@ test("startup checks both demo scopes and refuses outages without credential tex
       Response.json({ role: "viewer", organization: { id: "fake", name: "Northwind Health" } }),
     );
   vi.stubGlobal("fetch", fetcher);
-  await checkDemoKeys(mocks.config);
-  expect(fetcher).toHaveBeenCalledTimes(2);
+  await checkDemoKeys({ ...mocks.config, ADMIN_API_URL: "http://fake.test/" });
+  expect(fetcher.mock.calls.map(([url]) => String(url))).toEqual([
+    "http://fake.test/admin/v1/me",
+    "http://fake.test/admin/v1/me",
+  ]);
   fetcher.mockRejectedValue(new Error(mocks.config.DEMO_VIEWER_KEY));
   await expect(checkDemoKeys(mocks.config)).rejects.toThrow("Demo startup refused");
   mocks.config.DEMO_MODE = false;
@@ -169,8 +172,11 @@ test("explicitly enabled key sign-in uses the demo session lifetime", async () =
   expect(mocks.session.save).toHaveBeenCalledOnce();
 });
 test("viewer BFF mutations fail before parsing bodies or accessing gateway", async () => {
-  for (const handler of [POST, PUT, DELETE]) {
-    const method = handler === PUT ? "PUT" : handler === DELETE ? "DELETE" : "POST";
+  for (const [method, handler] of [
+    ["POST", POST],
+    ["PUT", PUT],
+    ["DELETE", DELETE],
+  ] as const) {
     const req = new NextRequest("https://console.test/api/admin/orgs", {
       method,
       headers: { Origin: "https://console.test" },

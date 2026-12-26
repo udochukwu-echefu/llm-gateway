@@ -56,7 +56,6 @@ button.calendar-trigger {
   --calendar-border: oklch(0.92 0.004 286 / 90%);
   --calendar-ink: oklch(0.21 0.006 286);
   --calendar-muted: oklch(0.552 0.016 286);
-  --calendar-faint: oklch(0.705 0.015 286);
   --calendar-hover: oklch(0.967 0.001 286);
   --calendar-band: oklch(0.942 0.004 286);
   --calendar-pill: oklch(0.92 0.004 286 / 80%);
@@ -289,7 +288,6 @@ button.calendar-clear {
   --calendar-border: rgb(255 255 255 / 8%);
   --calendar-ink: oklch(0.967 0.001 286);
   --calendar-muted: oklch(0.705 0.015 286);
-  --calendar-faint: oklch(0.552 0.016 286);
   --calendar-hover: rgb(255 255 255 / 6%);
   --calendar-band: rgb(39 39 42 / 90%);
   --calendar-pill: rgb(39 39 42 / 90%);
@@ -303,7 +301,6 @@ button.calendar-clear {
     --calendar-border: rgb(255 255 255 / 8%);
     --calendar-ink: oklch(0.967 0.001 286);
     --calendar-muted: oklch(0.705 0.015 286);
-    --calendar-faint: oklch(0.552 0.016 286);
     --calendar-hover: rgb(255 255 255 / 6%);
     --calendar-band: rgb(39 39 42 / 90%);
     --calendar-pill: rgb(39 39 42 / 90%);

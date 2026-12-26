@@ -82,7 +82,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className={`theme-toggle${dark ? " theme-toggle-dark" : ""}`}
+      className="theme-toggle"
       aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
       title={dark ? "Switch to light theme" : "Switch to dark theme"}
       disabled={!preferences.ready}

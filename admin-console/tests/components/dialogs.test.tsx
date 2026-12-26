@@ -19,9 +19,6 @@ vi.mock("@/components/use-paged-resource", () => ({
     more: vi.fn(),
   }),
 }));
-vi.mock("@/components/use-resource", () => ({
-  useResource: () => ({ data: { data: [], next_cursor: null }, loading: false, refresh: vi.fn() }),
-}));
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute("open", "");

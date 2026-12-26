@@ -11,11 +11,11 @@ export function usePagedResource<T>(path: string) {
   const generation = useRef(0);
   const load = useCallback(
     async (after?: string) => {
-      const version = generation.current;
+      const version = ++generation.current;
       setLoading(true);
       setError("");
       try {
-        const page = await browserApi<Page<T> & { total?: number }>(
+        const page = await browserApi<Page<T>>(
           path +
             (after ? `${path.includes("?") ? "&" : "?"}cursor=${encodeURIComponent(after)}` : ""),
         );
@@ -33,9 +33,12 @@ export function usePagedResource<T>(path: string) {
   );
   useEffect(() => {
     const counter = generation;
-    counter.current++;
+    const version = ++counter.current;
     queueMicrotask(() => {
+      if (version !== counter.current) return;
       setData([]);
+      setTotal(0);
+      setCursor(null);
       void load();
     });
     return () => {
@@ -45,10 +48,10 @@ export function usePagedResource<T>(path: string) {
   return {
     data,
     total,
-    cursor,
+    cursor: loading ? null : cursor,
     loading,
     error,
     refresh: () => load(),
-    more: () => cursor && load(cursor),
+    more: () => !loading && cursor && load(cursor),
   };
 }

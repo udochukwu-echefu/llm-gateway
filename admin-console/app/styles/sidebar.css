@@ -123,9 +123,6 @@ button.sidebar-toggle {
   opacity: 0.65;
   margin-bottom: 2px;
 }
-.console .nav-label {
-  display: none;
-}
 .console .main-nav a {
   display: flex;
   align-items: center;

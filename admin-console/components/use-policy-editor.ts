@@ -18,16 +18,17 @@ export function usePolicyEditor<T extends { version: string }, D>(
   const lock = useRef(false);
   const changes = changesOf(view, draft);
   useUnsavedPolicy(path, changes.length > 0);
+  async function refresh() {
+    const next = await browserApi<T>(path);
+    setView(next);
+    setDraft(draftOf(next));
+    setConflict(false);
+    setNeedsReload(false);
+  }
   async function reload() {
     if (lock.current) return;
     if (changes.length && !window.confirm("Reload and discard your unsaved edits?")) return;
-    await execute(async () => {
-      const next = await browserApi<T>(path);
-      setView(next);
-      setDraft(draftOf(next));
-      setConflict(false);
-      setNeedsReload(false);
-    });
+    await execute(refresh);
   }
   async function save(body: object | null) {
     if (lock.current || conflict || needsReload) return;
@@ -39,11 +40,7 @@ export function usePolicyEditor<T extends { version: string }, D>(
       });
       // Keep the old version until a fresh API view succeeds; a failed read requires reload.
       setNeedsReload(true);
-      const next = await browserApi<T>(path);
-      setView(next);
-      setDraft(draftOf(next));
-      setConflict(false);
-      setNeedsReload(false);
+      await refresh();
       setNotice(
         "Policy saved. Enforcement may take up to the configured key-cache TTL (normally 30 seconds).",
       );

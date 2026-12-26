@@ -1,18 +1,12 @@
 "use client";
 import { useState } from "react";
-import type { KeyRecord, Page } from "@/lib/contracts";
 import { browserApi } from "@/lib/browser-api";
-import { useResource } from "./use-resource";
 import { KeyInventory } from "./key-inventory";
 import { MutationForm } from "./mutation-form";
 import { KeyCreatedDialog } from "./key-created-dialog";
 import { RevokeDialog } from "./revoke-dialog";
 export function TeamKeys({ base, orgBase, team }: { base: string; orgBase: string; team: string }) {
   const [version, setVersion] = useState(0);
-  const cursor = "";
-  const cursorQuery = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
-  const keyQuery = `team=${encodeURIComponent(team)}&page_size=25${cursorQuery}`;
-  const keys = useResource<Page<KeyRecord>>(`/api/admin${orgBase}/keys?${keyQuery}`);
   const [secret, setSecret] = useState<string>();
   const [revoke, setRevoke] = useState<string>();
   const [notice, setNotice] = useState("");
@@ -36,7 +30,6 @@ export function TeamKeys({ base, orgBase, team }: { base: string; orgBase: strin
           },
         ]}
         onSuccess={(body) => {
-          keys.refresh();
           setVersion((value) => value + 1);
           if (typeof body.key === "string") setSecret(body.key);
           else
@@ -54,7 +47,6 @@ export function TeamKeys({ base, orgBase, team }: { base: string; orgBase: strin
           onClose={() => setRevoke(undefined)}
           onConfirm={async () => {
             await browserApi(`/api/admin/keys/${revoke}/revoke`, { method: "POST" });
-            keys.refresh();
             setVersion((value) => value + 1);
           }}
         />

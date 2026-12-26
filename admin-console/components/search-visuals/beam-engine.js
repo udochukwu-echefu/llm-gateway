@@ -509,13 +509,11 @@ function tick(a, n) {
   if (t.flow !== 0 && !t.reducedMotion) {
     o.phase = (((o.phase + t.flow * I * u) % b) + b) % b;
   }
-  writeProperty(`--vb-level-${t.id}`, o.level.toFixed(3));
   writeProperty(`--vb-cx-${t.id}`, `${z.toFixed(1)}px`);
   writeProperty(`--vb-mw-${t.id}`, H.toFixed(3));
   const w = t.bend * I;
   writeProperty(`--vb-bh-${t.id}`, `${Math.max(0, w).toFixed(1)}px`);
   const S = t.bend > 0 ? Math.min(1, w / t.bend) : 0;
-  writeProperty(`--vb-bendA-${t.id}`, S.toFixed(3));
   const x = {
       cx: z,
       w: k,

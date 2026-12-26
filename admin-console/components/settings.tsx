@@ -1,6 +1,6 @@
 "use client";
 import { Select } from "./select";
-/* eslint-disable @next/next/no-location-assign-relative-destination */
+import { signOutProfile, navigateProfileDocument } from "./profile-session";
 import type { Identity } from "@/lib/contracts";
 import { ABSOLUTE_MS, DEMO_ABSOLUTE_MS, IDLE_MS } from "@/lib/session-policy";
 import { usePreferences } from "./preferences";
@@ -8,7 +8,7 @@ import { RecordTime } from "./record-time";
 import { CopyId } from "./copy-id";
 import { useResource } from "./use-resource";
 import { DataState } from "./data-state";
-import { browserApi } from "@/lib/browser-api";
+
 import { useState } from "react";
 export function Settings({
   identity,
@@ -62,8 +62,8 @@ export function Settings({
         <button
           onClick={async () => {
             try {
-              await browserApi("/api/auth/logout", { method: "POST" });
-              window.location.assign("/login");
+              await signOutProfile();
+              navigateProfileDocument("/login");
             } catch (error) {
               setError((error as Error).message);
             }

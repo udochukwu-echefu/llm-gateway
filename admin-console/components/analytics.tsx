@@ -12,6 +12,23 @@ import { AnalyticsChart } from "./analytics-chart";
 import { listSort } from "@/lib/list-query";
 import type { AnalyticsRow } from "@/lib/console-contracts";
 import { GooeyRanges } from "./gooey-ranges";
+const columns = [
+  "bucket",
+  "group",
+  "requests",
+  "error_rate",
+  "duration_p50",
+  "duration_p95",
+  "duration_p99",
+  "ttfb_p50",
+  "ttfb_p95",
+  "ttfb_p99",
+  "fallback_count",
+  "retry_count",
+  "cache_hit_rate",
+  "saved_usd",
+  "redaction_count",
+] as const satisfies readonly (keyof AnalyticsRow)[];
 export function Analytics() {
   const scope = useOrgScope();
   const { params, set } = useListQuery();
@@ -113,23 +130,7 @@ function AnalyticsData({ org, query }: { org: string; query: string }) {
               <caption>UTC buckets; durations in ms or seconds; rates as percentages.</caption>
               <thead>
                 <tr>
-                  {[
-                    "bucket",
-                    "group",
-                    "requests",
-                    "error_rate",
-                    "duration_p50",
-                    "duration_p95",
-                    "duration_p99",
-                    "ttfb_p50",
-                    "ttfb_p95",
-                    "ttfb_p99",
-                    "fallback_count",
-                    "retry_count",
-                    "cache_hit_rate",
-                    "saved_usd",
-                    "redaction_count",
-                  ].map((field) => (
+                  {columns.map((field) => (
                     <SortHeading key={field} field={field}>
                       {field.replaceAll("_", " ")}
                     </SortHeading>
@@ -139,30 +140,14 @@ function AnalyticsData({ org, query }: { org: string; query: string }) {
               <tbody>
                 {rows.slice(0, limit).map((row, index) => (
                   <tr key={index}>
-                    {[
-                      "bucket",
-                      "group",
-                      "requests",
-                      "error_rate",
-                      "duration_p50",
-                      "duration_p95",
-                      "duration_p99",
-                      "ttfb_p50",
-                      "ttfb_p95",
-                      "ttfb_p99",
-                      "fallback_count",
-                      "retry_count",
-                      "cache_hit_rate",
-                      "saved_usd",
-                      "redaction_count",
-                    ].map((field) => (
+                    {columns.map((field) => (
                       <td key={field}>
                         {field === "saved_usd" ? (
                           <MoneyValue value={row.saved_usd} />
                         ) : ["bucket", "group"].includes(field) ? (
-                          (row[field as keyof AnalyticsRow] ?? "Unknown")
+                          (row[field] ?? "Unknown")
                         ) : (
-                          formatMeasure(field, row[field as keyof AnalyticsRow])
+                          formatMeasure(field, row[field])
                         )}
                       </td>
                     ))}

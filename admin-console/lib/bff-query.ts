@@ -1,3 +1,4 @@
+import { providers } from "./policy-contracts";
 import { z } from "zod";
 const text = z
   .string()
@@ -21,7 +22,7 @@ export const requestQuery = z
       .string()
       .regex(/^[a-z2-7]{12}$/)
       .optional(),
-    provider: z.enum(["groq", "deepseek", "gemini", "openai", "zai", "nvidia"]).optional(),
+    provider: z.enum(providers).optional(),
     model: text.optional(),
     alias: text.max(32).optional(),
     endpoint: z.enum(["chat", "embeddings"]).optional(),
@@ -72,8 +73,8 @@ const keysQuery = z
 export function querySchema(path: string): z.ZodType {
   if (path === "/search") return z.object({ q: text.max(128) }).strict();
   if (path === "/audit") return auditQuery;
-  if (/\/requests$/.test(path)) return requestQuery;
-  if (/\/requests\//.test(path)) return z.object({}).strict();
+  if (/^\/orgs\/[^/]+\/requests$/.test(path)) return requestQuery;
+  if (/^\/orgs\/[^/]+\/requests\//.test(path)) return z.object({}).strict();
   if (/\/analytics$/.test(path))
     return z
       .object({

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import { MODE_FRAMES, paintFrame, resolvePreset } from "./search-visuals/orb-engine";
+import { paintOrb } from "./search-visuals/orb-engine";
 import { createBeam } from "./search-visuals/beam-engine";
 
 export function SearchVisuals({
@@ -34,20 +34,15 @@ export function SearchVisuals({
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     orbCanvas.width = orbCanvas.height = Math.round(64 * dpr);
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const presets = {
-      breathing: resolvePreset("breathing", 64),
-      searching: resolvePreset("searching", 64),
-    };
     const started = performance.now();
     let frame = 0;
     function paint(now: number) {
       const busy = state.current.busy;
       const time = media.matches ? 0.6 : (now - started) / 1000;
       energy.current *= 0.91;
-      const preset = busy ? presets.searching : presets.breathing;
       context!.setTransform(dpr, 0, 0, dpr, 0, 0);
       context!.clearRect(0, 0, 64, 64);
-      paintFrame(context!, MODE_FRAMES[preset.mode](64, time * preset.speed, preset.opts), true);
+      paintOrb(context!, time, busy);
       beam.paint(now, energy.current, busy, media.matches);
       if (!media.matches && document.visibilityState !== "hidden")
         frame = requestAnimationFrame(paint);

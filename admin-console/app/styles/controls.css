@@ -2,7 +2,6 @@
 @import "./search-input.css";
 @import "./reveal-sheet.css";
 @import "./select.css";
-@import "./sparkle-button.css";
 @import "./date-range-picker.css";
 @import "./date-range-motion.css";
 @import "./request-filters.css";
@@ -89,34 +88,12 @@ label input,
 label select {
   margin-top: 7px;
 }
-.eyebrow,
-.nav-label {
-  font-size: 10px;
-  letter-spacing: 1px;
-  font-weight: 600;
-  color: var(--muted);
-  margin-bottom: 10px;
-}
-.nav-label {
-  margin-inline: 12px;
-}
 .eyebrow {
   font-size: 11px;
   letter-spacing: 0.2px;
-}
-.theme-label {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+  font-weight: 600;
   color: var(--muted);
-  font-size: 11px;
-}
-.theme-label select {
-  width: auto;
-  min-height: 34px;
-  margin: 0;
-  padding: 6px 8px;
-  font-size: 11px;
+  margin-bottom: 10px;
 }
 .workspace > header > .actions > button {
   min-height: 34px;
@@ -258,9 +235,6 @@ dialog nav a small {
   input,
   select,
   textarea {
-    font-size: 16px;
-  }
-  .theme-label select {
     font-size: 16px;
   }
   dialog {

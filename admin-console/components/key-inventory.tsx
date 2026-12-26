@@ -72,64 +72,51 @@ export function KeyInventory({
             </tr>
           </thead>
           <tbody>
-            {rows.map((key) => {
-              const expired = key.expires_at && Date.parse(key.expires_at) <= now;
-              const soon =
-                key.expires_at &&
-                Date.parse(key.expires_at) > now &&
-                Date.parse(key.expires_at) <= now + 7 * 86400000;
-              return (
-                <tr key={key.id}>
+            {rows.map((key) => (
+              <tr key={key.id}>
+                <td>
+                  {key.name}
+                  <br />
+                  <CopyId value={key.key_id} />
+                </td>
+                <td>
+                  <span
+                    className={
+                      key.status === "Expired" || key.status === "Revoked"
+                        ? "badge danger"
+                        : key.status === "Expiring soon"
+                          ? "badge warning"
+                          : "badge"
+                    }
+                  >
+                    {key.status}
+                  </span>
+                  {!key.last_used_at && <small>Never used</small>}
+                </td>
+                <td>
+                  <CopyId value={key.team_id} />
+                </td>
+                <td>
+                  <RecordTime value={key.created_at} />
+                </td>
+                <td>{key.expires_at ? <RecordTime value={key.expires_at} /> : "No expiry"}</td>
+                <td>
+                  <RecordTime value={key.last_used_at} />
+                </td>
+                {onRevoke && (
                   <td>
-                    {key.name}
-                    <br />
-                    <CopyId value={key.key_id} />
-                  </td>
-                  <td>
-                    <span
-                      className={
-                        key.revoked_at || expired
-                          ? "badge danger"
-                          : soon
-                            ? "badge warning"
-                            : "badge"
-                      }
+                    <button
+                      className="secondary"
+                      disabled={!!key.revoked_at || readOnly}
+                      title={readOnly ? READ_ONLY_REASON : undefined}
+                      onClick={() => onRevoke(key.key_id)}
                     >
-                      {key.revoked_at
-                        ? "Revoked"
-                        : expired
-                          ? "Expired"
-                          : soon
-                            ? "Expiring soon"
-                            : "Active"}
-                    </span>
-                    {!key.last_used_at && <small>Never used</small>}
+                      Revoke {key.key_id}
+                    </button>
                   </td>
-                  <td>
-                    <CopyId value={key.team_id} />
-                  </td>
-                  <td>
-                    <RecordTime value={key.created_at} />
-                  </td>
-                  <td>{key.expires_at ? <RecordTime value={key.expires_at} /> : "No expiry"}</td>
-                  <td>
-                    <RecordTime value={key.last_used_at} />
-                  </td>
-                  {onRevoke && (
-                    <td>
-                      <button
-                        className="secondary"
-                        disabled={!!key.revoked_at || readOnly}
-                        title={readOnly ? READ_ONLY_REASON : undefined}
-                        onClick={() => onRevoke(key.key_id)}
-                      >
-                        Revoke {key.key_id}
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
+                )}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

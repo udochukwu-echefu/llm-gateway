@@ -1,3 +1,4 @@
+export const providers = ["groq", "deepseek", "gemini", "openai", "zai", "nvidia"] as const;
 export const detectors = [
   "secret_api_key",
   "secret_private_key",

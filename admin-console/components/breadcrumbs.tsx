@@ -9,14 +9,12 @@ export function Breadcrumbs() {
         Gateway
       </Link>
       {parts.map((part, index) =>
-        part === "teams" ? null : (
+        index === 2 && part === "teams" ? null : (
           <span key={index}>
             {" "}
             /{" "}
             <Link prefetch={false} href={"/" + parts.slice(0, index + 1).join("/")}>
-              {decodeURIComponent(part)
-                .replace(/^orgs$/, "Organisations")
-                .replace(/^teams$/, "Teams")}
+              {index === 0 && part === "orgs" ? "Organisations" : decodeURIComponent(part)}
             </Link>
           </span>
         ),

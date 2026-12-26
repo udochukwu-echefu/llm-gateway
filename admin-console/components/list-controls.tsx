@@ -13,7 +13,7 @@ export interface FilterField {
   name: string;
   label: string;
   type?: string;
-  options?: string[];
+  options?: readonly string[];
 }
 export function FilterBar({ fields, children }: { fields: FilterField[]; children?: ReactNode }) {
   const { params, set } = useListQuery();

@@ -27,7 +27,7 @@ export async function checkDemoKeys(config) {
   ])) {
     if (!key) continue;
     try {
-      const response = await fetch(`${config.ADMIN_API_URL}/admin/v1/me`, {
+      const response = await fetch(new URL("/admin/v1/me", config.ADMIN_API_URL), {
         headers: { Authorization: `Bearer ${key}` },
         cache: "no-store",
         redirect: "error",

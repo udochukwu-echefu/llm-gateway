@@ -1,4 +1,5 @@
 "use client";
+import { providers } from "@/lib/policy-contracts";
 import { useEffect, useState } from "react";
 import { useResource } from "./use-resource";
 import { useListQuery } from "./use-list-query";
@@ -81,7 +82,7 @@ export function Models() {
             {
               name: "provider",
               label: "Provider",
-              options: ["groq", "deepseek", "gemini", "openai", "zai", "nvidia"],
+              options: providers,
             },
             {
               name: "region",

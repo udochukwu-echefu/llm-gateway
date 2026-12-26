@@ -8,13 +8,12 @@ export function useResource<T>(path: string) {
     version: number;
     data?: T;
     error?: string;
-    loadedAt?: number;
   }>();
   useEffect(() => {
     let active = true;
     browserApi<T>(path)
       .then((data) => {
-        if (active) setResult({ path, version, data, loadedAt: Date.now() });
+        if (active) setResult({ path, version, data });
       })
       .catch((error: Error) => {
         if (active) setResult({ path, version, error: error.message });
@@ -30,6 +29,5 @@ export function useResource<T>(path: string) {
     error: current?.error,
     loading: !current,
     refresh,
-    loadedAt: current?.loadedAt,
   };
 }

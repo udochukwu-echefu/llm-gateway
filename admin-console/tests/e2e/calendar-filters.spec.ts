@@ -210,7 +210,9 @@ test("Audit calendar presets submit date-only UTC values and preserve the existi
 }) => {
   await page.goto("/audit?actor=synthetic-console-fixture");
   const baseline = await page.evaluate(async () =>
-    (await fetch("/api/admin/audit?actor=synthetic-console-fixture&page_size=100")).json(),
+    (
+      await fetch("/api/admin/audit?actor=synthetic-console-fixture&page_size=100&order=desc")
+    ).json(),
   );
   expect(baseline.data.length).toBeGreaterThan(0);
   const date = baseline.data[0].occurred_at.slice(0, 10);

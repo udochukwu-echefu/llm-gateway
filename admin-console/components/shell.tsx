@@ -69,7 +69,6 @@ function ShellContent({ identity, demo, children }: ShellProps) {
                 {identity.organization?.name ?? "All organisations"}
               </div>
             </div>
-            <p className="nav-label">WORKSPACE</p>
             <nav className="main-nav" aria-label="Main navigation">
               <Link
                 prefetch={false}

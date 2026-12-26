@@ -1,4 +1,5 @@
 "use client";
+import { providers } from "@/lib/policy-contracts";
 import { formatDuration } from "@/lib/number-format";
 import { useState } from "react";
 import { useListQuery } from "./use-list-query";
@@ -20,7 +21,7 @@ const fields: FilterField[] = [
   {
     name: "provider",
     label: "Provider",
-    options: ["groq", "deepseek", "gemini", "openai", "zai", "nvidia"],
+    options: providers,
   },
   { name: "model", label: "Model" },
   { name: "alias", label: "Alias" },

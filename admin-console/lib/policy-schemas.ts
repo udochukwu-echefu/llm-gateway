@@ -1,12 +1,14 @@
 import { z } from "zod";
-import { actions, detectors, type Catalog } from "./policy-contracts";
+import { actions, detectors, providers, type Catalog } from "./policy-contracts";
 import { catalogRegions } from "./policy-regions";
 export const ifMatchSchema = z.string().regex(/^"[0-9a-f]{64}"$/);
 const pattern = z
   .string()
   .max(256)
   .regex(
-    /^(groq|openai|gemini|deepseek)\/(\*|[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)*)$/,
+    new RegExp(
+      String.raw`^(${providers.join("|")})\/(\*|[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)*)$`,
+    ),
   );
 const unique = (values: string[]) => [...new Set(values)];
 export const modelPolicySchema = z

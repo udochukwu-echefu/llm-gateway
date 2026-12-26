@@ -23,6 +23,10 @@ export function AuditLog({ platform }: { platform: boolean }) {
     ),
   );
   query.set("page_size", "25");
+  query.set(
+    "order",
+    params.get("sort") === "occurred_at" && params.get("direction") === "asc" ? "asc" : "desc",
+  );
   const events = usePagedResource<AuditEvent>(`/api/admin/audit?${query}`);
   const rows = listSort(
     events.data,

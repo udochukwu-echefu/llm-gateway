@@ -11,14 +11,11 @@ import { CachePurge } from "./cache-purge";
 import { TeamsInventory } from "./teams-inventory";
 import { usePolicyNavigation } from "./unsaved-policy";
 export function Organisation({ org }: { org: string }) {
-  const cursor = "";
   const [tab, setTab] = useState("overview");
   const leave = usePolicyNavigation();
   const [version, setVersion] = useState(0);
   const base = `/orgs/${encodeURIComponent(org)}`;
-  const teams = useResource<Page<NamedResource>>(
-    `/api/admin${base}/teams?page_size=25${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
-  );
+  const teams = useResource<Page<NamedResource>>(`/api/admin${base}/teams?page_size=25`);
   return (
     <>
       <Link prefetch={false} className="breadcrumb" href="/orgs">

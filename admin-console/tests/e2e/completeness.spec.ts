@@ -41,7 +41,6 @@ test("CSV export contents match the current request and audit filters with round
 }) => {
   await signIn(page, credentials.platform);
   const requestCsv = await page.evaluate(async () => ({
-    status: 0,
     text: await (await fetch("/api/export/requests?org=Demo%20Co&provider=groq&status=5xx")).text(),
   }));
   expect(requestCsv.text).toContain('"request_id","created_at"');
@@ -64,6 +63,7 @@ test("CSV export contents match the current request and audit filters with round
     async () => await (await fetch("/api/export/audit?action=set-models")).text(),
   );
   expect(auditCsv).toContain('"occurred_at"');
+  expect(auditCsv).toContain('"set-models"');
   expect(
     auditCsv
       .split("\r\n")

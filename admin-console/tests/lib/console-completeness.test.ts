@@ -84,6 +84,12 @@ test("new BFF query allowlists reject unknown duplicate and malformed filters", 
       "status",
     ),
   ).toBe("5xx");
+  expect(
+    validatedQuery("/orgs/requests/teams", new URLSearchParams("page_size=25"))?.get("page_size"),
+  ).toBe("25");
+  expect(
+    validatedQuery("/orgs/Fake/requests/requests", new URLSearchParams("page_size=25")),
+  ).toBeNull();
   expect(validatedQuery("/settings", new URLSearchParams("key=fake"))).toBeNull();
   expect(validatedQuery("/search", new URLSearchParams("q=Fake"))?.get("q")).toBe("Fake");
 });

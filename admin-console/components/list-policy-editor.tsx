@@ -60,9 +60,6 @@ export function ListPolicyEditor({
           ? "Both region lists must allow a model's processing region."
           : "Both lists must allow a model. Organisation and team policies intersect."
       }
-      reload={async () => {
-        await editor.reload();
-      }}
       valid={mode !== "only" || Boolean(editor.draft.values?.length)}
       danger={
         editor.draft.values === null

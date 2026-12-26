@@ -27,11 +27,12 @@ test("strict policy schemas reject unknown detectors actions regions and bad pat
     expect(guardrailsSchema.safeParse({ actions }).success).toBe(false);
   for (const regions of [["mars"], Array(6).fill("eu")])
     expect(residencySchema.safeParse({ regions }).success).toBe(false);
-  for (const allow of [["fast"], ["groq/**"], ["groq/../x"], Array(257).fill("groq/*")])
+  for (const allow of [["fast"], ["fake/*"], ["groq/**"], ["groq/../x"], Array(257).fill("groq/*")])
     expect(modelPolicySchema.safeParse({ allow }).success).toBe(false);
   expect(guardrailsSchema.safeParse({ actions: Array(8).fill("email=allow") }).success).toBe(false);
   expect(modelPolicySchema.safeParse({ allow: [], unexpected: true }).success).toBe(false);
-  expect(modelPolicySchema.parse({ allow: ["groq/*", "groq/*"] }).allow).toEqual(["groq/*"]);
+  const allow = ["groq/*", "zai/*", "nvidia/moonshotai/kimi-k3"];
+  expect(modelPolicySchema.parse({ allow: [...allow, "groq/*"] }).allow).toEqual(allow);
   expect(residencySchema.parse({ regions: ["eu", "eu"] }).regions).toEqual(["eu"]);
 });
 test("policy writes require a quoted version and other routes never forward it", () => {

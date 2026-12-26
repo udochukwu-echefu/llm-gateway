@@ -29,6 +29,7 @@ COPY --from=console-build /usr/local/bin/node /usr/local/bin/node
 COPY --from=console-build /node-libs/ /usr/local/lib/
 COPY --from=console-build --chown=demo:demo /console/.next/standalone ./console/
 COPY --from=console-build --chown=demo:demo /console/.next/static ./console/.next/static
+COPY --from=console-build /console/public/licenses ./console/licenses
 COPY --from=console-build /console/node_modules/zod ./console/node_modules/zod
 COPY admin-console/lib/config-schema.mjs admin-console/lib/demo-role.mjs ./console/lib/
 COPY admin-console/scripts/bootstrap.mjs admin-console/scripts/docker-start.mjs admin-console/scripts/client-address.mjs admin-console/scripts/request-address.mjs ./console/scripts/

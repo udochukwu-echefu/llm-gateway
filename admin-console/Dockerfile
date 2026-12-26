@@ -17,6 +17,7 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 RUN addgroup -S -g 1001 console && adduser -S -u 1001 -G console console
 COPY --from=builder --chown=console:console /app/.next/standalone ./
 COPY --from=builder --chown=console:console /app/.next/static ./.next/static
+COPY --from=builder /app/public/licenses ./licenses
 COPY --from=builder --chown=console:console /app/lib/config-schema.mjs ./lib/config-schema.mjs
 COPY --from=builder --chown=console:console /app/lib/demo-role.mjs ./lib/demo-role.mjs
 COPY --from=builder --chown=console:console /app/scripts/bootstrap.mjs /app/scripts/docker-start.mjs /app/scripts/client-address.mjs /app/scripts/request-address.mjs ./scripts/

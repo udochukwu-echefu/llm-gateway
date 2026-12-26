@@ -19,7 +19,7 @@ async def finalize_usage(
     scope: Scope, started: float, first_byte_at: float | None, status: int | None
 ) -> None:
     state = scope.get("state", {})
-    events = state.get("usage_events", [state.get("usage_event")])
+    events = state.get("usage_events", ())
     records: list[UsageRecord] = []
     for event in events:
         if not isinstance(event, UsageEvent) or not event.sent:

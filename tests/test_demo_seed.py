@@ -187,7 +187,7 @@ async def test_demo_seed_wont_populate_an_existing_non_demo_org(
         org = await admin.create_org("Fake existing owner")
         with pytest.raises(DemoSeedError, match="not created by this seeder"):
             await seed_demo(sessions, TEST_PEPPER.encode())
-        assert await admin.list_teams(org.name, None, 500) == []
+        assert await admin.list_teams(org.name, None, 500) == (org.id, [])
     finally:
         await engine.dispose()
 
@@ -232,3 +232,8 @@ async def test_demo_seed_flag_skips_signin_key_creation_and_rotation(
         assert not output.exists()
     finally:
         await engine.dispose()
+
+
+def test_demo_seed_refuses_query_host_override() -> None:
+    with pytest.raises(DemoSeedError, match="database host must be local"):
+        require_local_database("postgresql+asyncpg://localhost/fake?host=remote.invalid")

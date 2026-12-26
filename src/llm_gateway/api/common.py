@@ -67,7 +67,7 @@ def _describe(error: ErrorDetails) -> str:
 
 
 def record_usage(usage: Usage | EmbeddingUsage | None) -> None:
-    """Put token counts in the access log. Step 5 turns these into cost records."""
+    """Put token counts in the access log."""
     if usage is None:
         return
     if isinstance(usage, EmbeddingUsage):

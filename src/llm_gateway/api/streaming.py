@@ -32,12 +32,12 @@ class ProviderStreamingResponse(StreamingResponse):
         finally:
             with anyio.CancelScope(shield=True):
                 await self._stream.aclose()
-            if self._event is not None and self._event.outcome == "success" and not self._finished:
+            if (
+                self._event is not None
+                and self._event.outcome == "success"
+                and not self._event.finished
+            ):
                 self._event.outcome = "client_disconnected"
-
-    @property
-    def _finished(self) -> bool:
-        return bool(self._event and self._event.finished)
 
 
 async def relay_chat_stream(

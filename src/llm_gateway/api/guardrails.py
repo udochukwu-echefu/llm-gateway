@@ -11,7 +11,6 @@ from llm_gateway.guardrails.stream import GuardedStream
 from llm_gateway.providers.base import ChatStream
 from llm_gateway.resilience.execution import Execution
 from llm_gateway.schemas.chat import ChatCompletion
-from llm_gateway.schemas.embeddings import EmbeddingResponse
 from llm_gateway.tenants.auth import Principal
 
 
@@ -24,9 +23,9 @@ def begin_guardrails(request: Request) -> GuardrailSession:
 
 async def guarded_call(
     session: GuardrailSession,
-    call: Callable[[], Awaitable[ChatCompletion | ChatStream | EmbeddingResponse]],
+    call: Callable[[], Awaitable[ChatCompletion | ChatStream]],
     execution: Execution,
-) -> ChatCompletion | ChatStream | EmbeddingResponse:
+) -> ChatCompletion | ChatStream:
     result = await call()
     if isinstance(result, ChatCompletion):
         try:
@@ -35,6 +34,4 @@ async def guarded_call(
             execution.events[-1].outcome = "upstream_error"
             execution.events[-1].status_code = exc.status_code
             raise
-    if isinstance(result, EmbeddingResponse):
-        return result
     return GuardedStream(result, session)

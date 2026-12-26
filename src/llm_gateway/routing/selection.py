@@ -33,6 +33,15 @@ def visible_aliases(catalog: Catalog, policy: ModelPolicy, available: set[str]) 
     ]
 
 
+def effective_models(catalog: Catalog, policy: ModelPolicy) -> dict[str, list[str]]:
+    models = [
+        f"{entry.provider}/{entry.model}"
+        for entry in catalog.models
+        if policy.allows(f"{entry.provider}/{entry.model}", entry.region)
+    ]
+    return {"models": models, "aliases": visible_aliases(catalog, policy, set(models))}
+
+
 def resolve_model(
     name: str,
     catalog: Catalog,

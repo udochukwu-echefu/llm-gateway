@@ -79,7 +79,7 @@ class SecretsSettings(BaseModel):
 
 
 class LimitsSettings(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     default_rpm: int = Field(default=0, ge=0)
     rpm_burst: int | None = Field(default=None, ge=1)
@@ -120,7 +120,11 @@ class Settings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_prefix="GATEWAY_", env_file=".env", extra="ignore", env_nested_delimiter="__"
+        allow_inf_nan=False,
+        env_prefix="GATEWAY_",
+        env_file=".env",
+        extra="ignore",
+        env_nested_delimiter="__",
     )
 
     providers: ProvidersSettings = Field(default_factory=ProvidersSettings)

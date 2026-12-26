@@ -37,3 +37,16 @@ def test_request_finalization_releases_restore_mapping() -> None:
 
     assert not session.redactor.originals
     assert not session.redactor.tokens
+
+
+def test_overlapping_redactions_hide_the_entire_union_and_restore_once() -> None:
+    session = GuardrailSession(GuardrailPolicy((("email", "redact"),)))
+    text = "Contact 4111 1111 1111 1111@example.org today"
+    request = ChatCompletionRequest.model_validate(
+        {"model": "groq/model", "messages": [{"role": "user", "content": text}]}
+    )
+    content = session.protect_input(request).messages[0].content
+    assert isinstance(content, str)
+    assert content == "Contact [CARD_NUMBER_1] today"
+    assert session.redaction_count == 1
+    assert session.redactor.restore(content) == text

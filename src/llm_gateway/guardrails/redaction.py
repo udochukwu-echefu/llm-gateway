@@ -21,16 +21,22 @@ class Redactor:
         return text
 
     def redact(self, text: str, findings: list[Finding]) -> tuple[str, int]:
-        pieces: list[str] = []
-        end, count = 0, 0
+        spans: list[Finding] = []
         for finding in sorted(findings, key=lambda f: (f.start, -f.end)):
-            if finding.start < end:
-                continue
+            if spans and finding.start < spans[-1].end:
+                previous = spans[-1]
+                spans[-1] = Finding(
+                    previous.start, max(previous.end, finding.end), previous.detector
+                )
+            else:
+                spans.append(finding)
+        pieces: list[str] = []
+        end = 0
+        for finding in spans:
             pieces.extend((text[end : finding.start], self._token(text, finding)))
             end = finding.end
-            count += 1
         pieces.append(text[end:])
-        return "".join(pieces), count
+        return "".join(pieces), len(spans)
 
     def restore(self, text: str) -> str:
         return PLACEHOLDER.sub(lambda m: self.originals.get(m.group(), m.group()), text)

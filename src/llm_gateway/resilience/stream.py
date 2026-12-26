@@ -91,9 +91,5 @@ class DeadlineStream:
             self.breaker.abandon(self.permit)
             self.settled = True
             raise
-        else:
-            self.breaker.finish(self.permit, False)
-            self.settled = True
-            return
         self.breaker.finish(self.permit, False)
         self.settled = True

@@ -91,20 +91,7 @@ async def audit(
     total = await service(request).audit_count(since, until, action, actor, target_type)
     return {
         "total": total,
-        "data": [
-            {
-                "id": event.id,
-                "occurred_at": event.occurred_at.isoformat(),
-                "actor": event.actor,
-                "action": event.action,
-                "target_type": event.target_type,
-                "target_id": event.target_id,
-                "details": event.details,
-                "prev_hash": event.prev_hash,
-                "hash": event.hash,
-            }
-            for event in visible
-        ],
+        "data": [event.as_dict() for event in visible],
         "next_cursor": visible[-1].id if len(events) > page_size else None,
     }
 

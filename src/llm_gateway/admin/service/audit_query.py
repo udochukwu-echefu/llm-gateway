@@ -2,7 +2,6 @@
 
 import uuid
 from datetime import UTC, date, datetime, time
-from typing import Literal
 
 from sqlalchemy import Select, String, or_, select
 
@@ -11,7 +10,6 @@ from llm_gateway.tenants.models import ApiKey, Team
 
 
 def audit_query(
-    role: Literal["platform", "org", "viewer"],
     organization_id: uuid.UUID | None,
     since: date | None,
     until: date | None,

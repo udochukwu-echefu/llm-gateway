@@ -108,6 +108,13 @@ class UsageEvent:
             if isinstance(usage, Usage) and usage.completion_tokens_details
             else None
         )
+        # One malformed provider counter must not break a whole Postgres batch or
+        # decrement a Prometheus counter. Never price a partial token breakdown.
+        if any(
+            value is not None and not 0 <= value <= 2**31 - 1
+            for value in (prompt, completion, cached, reasoning)
+        ):
+            usage = prompt = completion = cached = reasoning = None
         cost_status: CostStatus = "priced" if usage is not None else "usage_missing"
         cost: Decimal | None = None
         if usage is not None and self.period.unpriced:

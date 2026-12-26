@@ -42,12 +42,12 @@ the shared sanitized 401/403-to-502 mapping, without retries.
 from typing import Any, cast
 
 import httpx
-import structlog
 from pydantic import ValidationError
 
 from llm_gateway.errors import GatewayError
 from llm_gateway.providers.base import Capabilities
 from llm_gateway.providers.openai_compat import OpenAICompatibleAdapter
+from llm_gateway.providers.transport import account_error
 from llm_gateway.schemas.chat import ChatCompletionRequest
 from llm_gateway.schemas.common import ProviderName, ResponseModel
 
@@ -69,7 +69,6 @@ ACCOUNT_CODES = frozenset(
         "1321",
     }
 )
-log = structlog.get_logger("llm_gateway.upstream")
 
 
 class ZaiAdapter(OpenAICompatibleAdapter):
@@ -89,19 +88,7 @@ class ZaiAdapter(OpenAICompatibleAdapter):
             return super()._status_error(response)
         if response.status_code != 429 or business_code not in ACCOUNT_CODES:
             return super()._status_error(response)
-        log.error(
-            "upstream_account_error",
-            provider=self.name,
-            upstream_status=response.status_code,
-            business_code=business_code,
-            action="check_provider_billing_quota_and_entitlements",
-        )
-        return GatewayError(
-            502,
-            "The gateway's model provider account is unavailable. Contact the gateway operator.",
-            type="upstream_error",
-            code="upstream_account_error",
-        )
+        return account_error(self.name, response.status_code, business_code=business_code)
 
     def _chat_payload(self, request: ChatCompletionRequest, model: str) -> dict[str, Any]:
         payload = super()._chat_payload(request, model)

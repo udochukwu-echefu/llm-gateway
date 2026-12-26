@@ -99,13 +99,17 @@ class AdminService:
             await self.authorize_org(org)
         return await self.tenants.create_team(org, name, session)
 
-    async def list_teams(self, org: str, cursor: uuid.UUID | None, limit: int) -> list[Team]:
+    async def list_teams(
+        self, org: str, cursor: uuid.UUID | None, limit: int
+    ) -> tuple[uuid.UUID, list[Team]]:
         organization = await self.authorize_org(org)
         async with self.sessions() as session:
             query = select(Team).where(Team.organization_id == organization.id)
             if cursor is not None:
                 query = query.where(Team.id > cursor)
-            return list((await session.scalars(query.order_by(Team.id).limit(limit))).all())
+            return organization.id, list(
+                (await session.scalars(query.order_by(Team.id).limit(limit))).all()
+            )
 
     async def create_key(
         self,
@@ -119,28 +123,22 @@ class AdminService:
             await self.authorize_org(org)
         if expires_in_days is not None and expires_in_days <= 0:
             raise ValueError("expires_in_days must be positive")
-        expiry = datetime.now(UTC) + timedelta(days=expires_in_days) if expires_in_days else None
+        try:
+            expiry = (
+                datetime.now(UTC) + timedelta(days=expires_in_days) if expires_in_days else None
+            )
+        except OverflowError as exc:
+            raise ValueError("expires_in_days is too large") from exc
         issued = issue_key(self.pepper)
         await self.tenants.create_key(
             org, team, name, issued.key_id, issued.secret_hash, expiry, session
         )
         return issued.full_key
 
-    async def list_keys(
-        self, org: str, team: str | None, cursor: uuid.UUID | None, limit: int | None
-    ) -> list[ApiKey]:
-        if limit is None:
-            if self.organization_id is not None:
-                await self.authorize_org(org)
-            return await self.tenants.list_keys(org, team)
-        organization = await self.authorize_org(org)
-        async with self.sessions() as session:
-            query = select(ApiKey).join(Team).where(Team.organization_id == organization.id)
-            if team is not None:
-                query = query.where(Team.name == team)
-            if cursor is not None:
-                query = query.where(ApiKey.id > cursor)
-            return list((await session.scalars(query.order_by(ApiKey.id).limit(limit))).all())
+    async def list_keys(self, org: str, team: str | None) -> list[ApiKey]:
+        if self.organization_id is not None:
+            await self.authorize_org(org)
+        return await self.tenants.list_keys(org, team)
 
     async def revoke_key(self, key_id: str) -> bool:
         async with self.sessions() as session:
@@ -274,9 +272,7 @@ class AdminService:
     ) -> list[AuditEvent]:
         from llm_gateway.admin.service.audit_query import audit_query
 
-        query = audit_query(
-            self.role, self.organization_id, since, until, action, actor, target_type
-        )
+        query = audit_query(self.organization_id, since, until, action, actor, target_type)
         if cursor is not None:
             query = query.where(
                 AuditEvent.id < cursor if order == "desc" else AuditEvent.id > cursor
@@ -299,9 +295,7 @@ class AdminService:
 
         from llm_gateway.admin.service.audit_query import audit_query
 
-        query = audit_query(
-            self.role, self.organization_id, since, until, action, actor, target_type
-        )
+        query = audit_query(self.organization_id, since, until, action, actor, target_type)
         async with self.sessions() as session:
             return int(
                 await session.scalar(select(func.count()).select_from(query.subquery())) or 0

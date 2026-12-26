@@ -11,7 +11,7 @@ from fastapi import Request
 
 from llm_gateway.context import annotate
 from llm_gateway.errors import GatewayError
-from llm_gateway.gateway_state import get_state
+from llm_gateway.gateway_state import GatewayState, get_state
 from llm_gateway.guardrails.policy import GuardrailPolicy
 from llm_gateway.observability.tracing import current, span
 from llm_gateway.routing.policy import ModelPolicy
@@ -50,9 +50,7 @@ async def _credentials(request: Request) -> tuple[Principal, KeyRecord]:
     scheme, separator, token = header.partition(" ")
     parsed = parse_key(token) if separator and scheme.lower() == "bearer" else None
     if parsed is None:
-        if state.limits is not None:
-            await state.limits.ip_failure(ip)
-        _reject("missing_or_malformed")
+        await _reject(state, ip, "missing_or_malformed")
     key_id, secret = parsed
     record: KeyRecord | None = state.key_cache.get(key_id)
     verified_from_database = record is None
@@ -62,21 +60,13 @@ async def _credentials(request: Request) -> tuple[Principal, KeyRecord]:
     actual = hash_secret(state.pepper, secret)
     valid = verify_hash(record.secret_hash if record is not None else None, actual)
     if record is None:
-        if state.limits is not None:
-            await state.limits.ip_failure(ip)
-        _reject("unknown_key_id")
+        await _reject(state, ip, "unknown_key_id")
     if not valid:
-        if state.limits is not None:
-            await state.limits.ip_failure(ip)
-        _reject("wrong_secret")
+        await _reject(state, ip, "wrong_secret")
     if record.revoked_at is not None:
-        if state.limits is not None:
-            await state.limits.ip_failure(ip)
-        _reject("revoked")
+        await _reject(state, ip, "revoked")
     if record.expires_at is not None and record.expires_at <= datetime.now(UTC):
-        if state.limits is not None:
-            await state.limits.ip_failure(ip)
-        _reject("expired")
+        await _reject(state, ip, "expired")
     if verified_from_database:
         state.key_cache.put(record)
     principal = Principal(
@@ -98,7 +88,9 @@ def client_ip(request: Request, trusted_hops: int) -> str:
     return request.client.host if request.client is not None else "unknown"
 
 
-def _reject(reason: str) -> NoReturn:
+async def _reject(state: GatewayState, ip: str, reason: str) -> NoReturn:
+    if state.limits is not None:
+        await state.limits.ip_failure(ip)
     telemetry = current.get()
     if telemetry is not None:
         telemetry.metrics.auth_failures.labels(reason).inc()

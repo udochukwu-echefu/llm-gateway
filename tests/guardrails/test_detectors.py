@@ -24,6 +24,7 @@ from tests.guardrails.fixtures import (
         ("secret_api_key", "ghp_" + "F" * 36, "ghp_short"),
         ("secret_api_key", "AKIA" + "F" * 16, "AKIAshort"),
         ("secret_api_key", FAKE_GATEWAY_KEY, "lgw_bad_short"),
+        ("secret_api_key", FAKE_GATEWAY_KEY.replace("lgw_", "lgwa_"), "lgwa_bad_short"),
         (
             "secret_private_key",
             FAKE_PRIVATE_KEY,

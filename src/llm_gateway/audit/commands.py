@@ -24,17 +24,7 @@ async def execute(args: argparse.Namespace, service: AdminService) -> str:
     events = await service.list_audit(args.since, args.action, None, 1000000000)
     return "\n".join(
         json.dumps(
-            {
-                "id": event.id,
-                "occurred_at": event.occurred_at.isoformat(),
-                "actor": event.actor,
-                "action": event.action,
-                "target_type": event.target_type,
-                "target_id": event.target_id,
-                "details": event.details,
-                "prev_hash": event.prev_hash,
-                "hash": event.hash,
-            },
+            event.as_dict(),
             sort_keys=True,
         )
         for event in events

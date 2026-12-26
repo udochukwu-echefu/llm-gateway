@@ -5,6 +5,7 @@ import argparse
 from llm_gateway.admin.service.service import AdminService
 from llm_gateway.catalog import load_catalog
 from llm_gateway.routing.repository import PolicyRepository
+from llm_gateway.routing.selection import effective_models
 from llm_gateway.tenants.repository import PostgresKeyRepository
 
 
@@ -25,18 +26,7 @@ async def execute(
             args.org, args.team, args.allow if args.command == "set-models" else None
         )
     policy = await policies.get_models(args.org, args.team)
-    models = [
-        f"{entry.provider}/{entry.model}"
-        for entry in catalog.models
-        if policy.allows(f"{entry.provider}/{entry.model}", entry.region)
-    ]
-    aliases = [
-        name
-        for name, alias in catalog.aliases.items()
-        if any(
-            policy.allows(target.model, catalog.region(target.model)) for target in alias.targets
-        )
-    ]
+    effective = effective_models(catalog, policy)
     rows = [
         (
             "Org policy",
@@ -45,8 +35,8 @@ async def execute(
             else ", ".join(policy.organization) or "none",
         ),
         ("Team policy", "inherit" if policy.team is None else ", ".join(policy.team) or "none"),
-        ("Effective models", ", ".join(models) or "none"),
-        ("Effective aliases", ", ".join(aliases) or "none"),
+        ("Effective models", ", ".join(effective["models"]) or "none"),
+        ("Effective aliases", ", ".join(effective["aliases"]) or "none"),
     ]
     return "\n".join(
         [

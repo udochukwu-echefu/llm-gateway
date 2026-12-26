@@ -141,18 +141,32 @@ def transport_error(exc: httpx.HTTPError) -> GatewayError:
     )
 
 
+def account_error(provider: str, status: int, **details: str) -> GatewayError:
+    log.error(
+        "upstream_account_error",
+        provider=provider,
+        upstream_status=status,
+        action="check_provider_billing_quota_and_entitlements",
+        **details,
+    )
+    return GatewayError(
+        502,
+        "The gateway's model provider account is unavailable. Contact the gateway operator.",
+        type="upstream_error",
+        code="upstream_account_error",
+    )
+
+
 def status_error(response: httpx.Response) -> GatewayError:
     status = response.status_code
     log.warning("upstream_error_status", upstream_status=status)
 
     if status == 429:
-        retry_after = response.headers.get("retry-after")
         return GatewayError(
             429,
             _upstream_message(response) or "The model provider is rate limiting requests.",
             type="rate_limit_error",
             code="upstream_rate_limited",
-            headers={"retry-after": retry_after} if retry_after else None,
         )
     if status in (401, 403):
         # Our provider credentials are wrong. The client's request is fine, so this must not

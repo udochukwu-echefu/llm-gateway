@@ -55,12 +55,12 @@ the trial/use limits are verified, a specific free allowance is not.
 from typing import Any
 
 import httpx
-import structlog
 
 from llm_gateway.errors import GatewayError
 from llm_gateway.providers.base import Capabilities
 from llm_gateway.providers.nvidia_polling import resolve_pending
 from llm_gateway.providers.openai_compat import OpenAICompatibleAdapter
+from llm_gateway.providers.transport import account_error
 from llm_gateway.schemas.chat import ChatCompletionRequest
 from llm_gateway.schemas.common import ProviderName
 
@@ -82,18 +82,7 @@ class NvidiaAdapter(OpenAICompatibleAdapter):
     def _status_error(self, response: httpx.Response) -> GatewayError:
         if response.status_code != 402:
             return super()._status_error(response)
-        structlog.get_logger("llm_gateway.upstream").error(
-            "upstream_account_error",
-            provider=self.name,
-            upstream_status=402,
-            action="check_provider_billing_quota_and_entitlements",
-        )
-        return GatewayError(
-            502,
-            "The gateway's model provider account is unavailable. Contact the gateway operator.",
-            type="upstream_error",
-            code="upstream_account_error",
-        )
+        return account_error(self.name, response.status_code)
 
     def _chat_payload(self, request: ChatCompletionRequest, model: str) -> dict[str, Any]:
         payload = super()._chat_payload(request, model)

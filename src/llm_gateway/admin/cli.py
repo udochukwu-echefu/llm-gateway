@@ -109,7 +109,9 @@ async def execute(
             )
         elif args.command == "set-budget":
             if (
-                args.usd < 0
+                not args.usd.is_finite()
+                or not args.alert_at.is_finite()
+                or args.usd < 0
                 or args.usd > Decimal("9223372.036854775807")
                 or args.usd != args.usd.quantize(Decimal("0.000000000001"))
                 or not 0 < args.alert_at <= 1
@@ -146,7 +148,7 @@ async def execute(
             raise ValueError("--expires-in-days must be positive")
         return await service.create_key(args.org, args.team, args.name, args.expires_in_days)
     if args.command == "list-keys":
-        rows = await service.list_keys(args.org, args.team, None, None)
+        rows = await service.list_keys(args.org, args.team)
         now = datetime.now(UTC)
         lines: list[str] = []
         for row in rows:

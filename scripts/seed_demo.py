@@ -21,11 +21,11 @@ from llm_gateway.demo.credentials import rotate_credentials
 from llm_gateway.demo.safety import DemoSeedError, require_local_database, require_local_sessions
 from llm_gateway.demo.usage import usage_rows
 from llm_gateway.demo.workspace import ACTOR, organization, populate
+from llm_gateway.limits.service import month_end
 from llm_gateway.tenants.models import Organization, Team
 from llm_gateway.usage.repository import UsageRow
 
 DEMO_ORG = "Demo Co"
-DEMO_ACTOR = ACTOR
 
 
 async def seed_demo(
@@ -49,7 +49,7 @@ async def seed_demo(
             key_ids = {
                 team.id: [
                     key.key_id
-                    for key in await admin.list_keys(org.name, team.name, None, None)
+                    for key in await admin.list_keys(org.name, team.name)
                     if key.name.endswith(("app", "batch", "expiring"))
                 ]
                 for team in teams
@@ -92,7 +92,11 @@ async def _budgets(
             (
                 await session.execute(
                     select(UsageRow.team_id, func.sum(UsageRow.cost_usd))
-                    .where(UsageRow.organization_id == org.id, UsageRow.created_at >= month)
+                    .where(
+                        UsageRow.organization_id == org.id,
+                        UsageRow.created_at >= month,
+                        UsageRow.created_at < month_end(month),
+                    )
                     .group_by(UsageRow.team_id)
                 )
             ).all()

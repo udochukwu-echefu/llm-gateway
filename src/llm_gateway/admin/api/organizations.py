@@ -11,16 +11,11 @@ from llm_gateway.admin.api.idempotency import creation
 from llm_gateway.admin.api.models import KeyBody, NameBody
 from llm_gateway.admin.request_filters import query_values
 from llm_gateway.admin.service.key_inventory import KeyFilters, key_page
-from llm_gateway.admin.service.team_inventory import team_page
+from llm_gateway.admin.service.team_inventory import page, team_page
 from llm_gateway.errors import GatewayError
 from llm_gateway.tenants.models import Organization
 
 router = APIRouter()
-
-
-def page(items: list[dict[str, object]], size: int) -> dict[str, object]:
-    visible = items[:size]
-    return {"data": visible, "next_cursor": str(visible[-1]["id"]) if len(items) > size else None}
 
 
 @router.post("/orgs")
@@ -76,9 +71,8 @@ async def list_teams(
     cursor: uuid.UUID | None = None,
     page_size: int = Query(50, ge=1, le=500),
 ) -> dict[str, object]:
-    rows = await service(request).list_teams(org, cursor, page_size + 1)
-    organization = await service(request).authorize_org(org)
-    return await team_page(context(request).sessions, organization.id, rows, page_size)
+    organization_id, rows = await service(request).list_teams(org, cursor, page_size + 1)
+    return await team_page(context(request).sessions, organization_id, rows, page_size)
 
 
 @router.post("/orgs/{org}/teams/{team}/keys")

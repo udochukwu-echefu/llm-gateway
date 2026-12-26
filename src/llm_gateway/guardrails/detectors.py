@@ -19,7 +19,7 @@ class Finding:
 KEY = re.compile(
     r"(?<![\w-])(?:sk-[A-Za-z0-9_-]{20,256}|gsk_[A-Za-z0-9]{20,128}|"
     r"AIza[A-Za-z0-9_-]{35}|ghp_[A-Za-z0-9]{36}|AKIA[A-Z0-9]{16}|"
-    r"lgw_[a-z2-7]{12}_[A-Za-z0-9_-]{43})(?![\w-])"
+    r"lgwa?_[a-z2-7]{12}_[A-Za-z0-9_-]{43})(?![\w-])"
 )
 PRIVATE = re.compile(
     r"-----BEGIN (?P<label>(?:[A-Z0-9]{1,16} )?PRIVATE KEY)-----"

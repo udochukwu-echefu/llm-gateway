@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from llm_gateway.admin.service.limits import admin_defaults
+from llm_gateway.limits.service import month_end
 from llm_gateway.tenants.models import ApiKey, Team, TeamLimits
 from llm_gateway.usage.repository import UsageRow
 
@@ -19,6 +20,7 @@ async def team_page(
 ) -> dict[str, object]:
     month = datetime.now(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     async with sessions() as session:
+        team_ids = [row.id for row in rows]
         total = await session.scalar(
             select(func.count()).select_from(Team).where(Team.organization_id == organization_id)
         )
@@ -27,7 +29,9 @@ async def team_page(
                 await session.execute(
                     select(UsageRow.team_id, func.sum(UsageRow.cost_usd))
                     .where(
-                        UsageRow.team_id.in_([row.id for row in rows]), UsageRow.created_at >= month
+                        UsageRow.team_id.in_(team_ids),
+                        UsageRow.created_at >= month,
+                        UsageRow.created_at < month_end(month),
                     )
                     .group_by(UsageRow.team_id)
                 )
@@ -37,7 +41,7 @@ async def team_page(
             (
                 await session.execute(
                     select(UsageRow.team_id, func.max(UsageRow.created_at))
-                    .where(UsageRow.team_id.in_([row.id for row in rows]))
+                    .where(UsageRow.team_id.in_(team_ids))
                     .group_by(UsageRow.team_id)
                 )
             ).all()
@@ -46,7 +50,7 @@ async def team_page(
             (
                 await session.execute(
                     select(ApiKey.team_id, func.count())
-                    .where(ApiKey.team_id.in_([row.id for row in rows]))
+                    .where(ApiKey.team_id.in_(team_ids))
                     .group_by(ApiKey.team_id)
                 )
             ).all()
@@ -54,13 +58,11 @@ async def team_page(
         limits = {
             row.team_id: row
             for row in (
-                await session.scalars(
-                    select(TeamLimits).where(TeamLimits.team_id.in_([row.id for row in rows]))
-                )
+                await session.scalars(select(TeamLimits).where(TeamLimits.team_id.in_(team_ids)))
             ).all()
         }
     defaults = admin_defaults()
-    result = _page(
+    result = page(
         [
             {
                 "id": str(row.id),
@@ -90,6 +92,6 @@ async def team_page(
     return result
 
 
-def _page(items: list[dict[str, object]], size: int) -> dict[str, object]:
+def page(items: list[dict[str, object]], size: int) -> dict[str, object]:
     visible = items[:size]
     return {"data": visible, "next_cursor": str(visible[-1]["id"]) if len(items) > size else None}

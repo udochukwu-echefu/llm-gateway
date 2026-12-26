@@ -74,3 +74,11 @@ def test_missing_redis_url_fails_app_startup_without_localhost_fallback(
 
     with pytest.raises(ValueError, match="GATEWAY_REDIS_URL is required"):
         create_app(settings, key_repository=memory_repository, secret_store=Store())
+
+
+@pytest.mark.parametrize("name", ["USAGE_FLUSH_INTERVAL_S", "LIMITS__REDIS_TIMEOUT_S"])
+def test_infinite_interval_fails_startup(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    monkeypatch.setenv("GATEWAY_PROVIDERS__GROQ__API_KEY", "fake-key")
+    monkeypatch.setenv(f"GATEWAY_{name}", "inf")
+    with pytest.raises(ValidationError, match="finite"):
+        Settings()

@@ -137,10 +137,9 @@ class UsageWriter:
                 except TimeoutError:
                     break
             async with self._settlement_lock:
-                flushed = await self._flush(batch)
-                if flushed:
-                    for record in batch:
-                        self._pending.pop(record.id, None)
+                await self._flush(batch)
+                for record in batch:
+                    self._pending.pop(record.id, None)
 
     async def _next(self, wait_seconds: float) -> UsageRecord | None:
         if not self.accepting:
@@ -162,21 +161,18 @@ class UsageWriter:
                     task.cancel()
             await asyncio.gather(getter, stopper, return_exceptions=True)
 
-    async def _flush(self, batch: list[UsageRecord]) -> bool:
+    async def _flush(self, batch: list[UsageRecord]) -> None:
         for attempt in range(3):
             try:
                 await self.sink(batch)
                 self.flushed += len(batch)
-                return True
+                return
             except Exception:
                 log.exception("usage_insert_failed", count=len(batch), attempt=attempt + 1)
                 if attempt < 2:
                     await self.sleep(0.1 * (2**attempt))
         self._record_loss(len(batch))
         log.error("usage_batch_lost", count=len(batch))
-        for record in batch:
-            self._pending.pop(record.id, None)
-        return False
 
     def _record_loss(self, count: int) -> None:
         self.lost += count

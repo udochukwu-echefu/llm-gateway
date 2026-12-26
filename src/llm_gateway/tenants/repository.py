@@ -81,18 +81,6 @@ class PostgresKeyRepository:
                 org_actions,
                 team_actions,
             ) = row
-            limits = cast(TeamLimits | None, raw_limits)
-            override = (
-                LimitOverrides()
-                if limits is None
-                else LimitOverrides(
-                    limits.rpm,
-                    limits.tpm,
-                    limits.max_concurrency,
-                    limits.monthly_budget_usd,
-                    limits.alert_threshold,
-                )
-            )
             return KeyRecord(
                 key.key_id,
                 key.secret_hash,
@@ -100,7 +88,7 @@ class PostgresKeyRepository:
                 key.team_id,
                 key.expires_at,
                 key.revoked_at,
-                override,
+                _overrides(cast(TeamLimits | None, raw_limits)),
                 ModelPolicy(
                     tuple(org_patterns) if org_patterns is not None else None,
                     tuple(team_patterns) if team_patterns is not None else None,
@@ -225,14 +213,7 @@ class PostgresKeyRepository:
             if row is None:
                 raise ValueError("Team not found")
             team_id, raw_limits = row
-            limits = cast(TeamLimits | None, raw_limits)
-            return team_id, LimitOverrides(
-                limits.rpm,
-                limits.tpm,
-                limits.max_concurrency,
-                limits.monthly_budget_usd,
-                limits.alert_threshold,
-            ) if limits is not None else LimitOverrides()
+            return team_id, _overrides(cast(TeamLimits | None, raw_limits))
 
     async def set_limits(
         self,
@@ -257,18 +238,6 @@ class PostgresKeyRepository:
             if row is None:
                 row = TeamLimits(team_id=team_id)
                 session.add(row)
-            for name, value in (
-                ("rpm", rpm),
-                ("tpm", tpm),
-                ("max_concurrency", max_concurrency),
-                ("monthly_budget_usd", budget),
-                ("alert_threshold", alert),
-            ):
-                if value is not None:
-                    setattr(row, name, value)
-
-            if budget is not None:
-                row.budget_display = budget_display or format(budget, "f")
             details: dict[str, str | int | None] = {}
             for name, value in (
                 ("rpm", rpm),
@@ -278,6 +247,22 @@ class PostgresKeyRepository:
                 ("alert_threshold", alert),
             ):
                 if value is not None:
+                    setattr(row, name, value)
                     details[name] = format(value, "f") if isinstance(value, Decimal) else value
+
+            if budget is not None:
+                row.budget_display = budget_display or format(budget, "f")
             action = "set-budget" if budget is not None else "set-limits"
             await append_event(session, self.actor, action, "team", str(team_id), details)
+
+
+def _overrides(limits: TeamLimits | None) -> LimitOverrides:
+    if limits is None:
+        return LimitOverrides()
+    return LimitOverrides(
+        limits.rpm,
+        limits.tpm,
+        limits.max_concurrency,
+        limits.monthly_budget_usd,
+        limits.alert_threshold,
+    )

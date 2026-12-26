@@ -138,15 +138,13 @@ def create_app(
             )
         sink = usage_sink
         if sink is None:
-            if engine is None:
+            if usage_repository is None:
 
                 async def discard_test_usage(records: object) -> None:
                     pass
 
                 sink = discard_test_usage
             else:
-                if usage_repository is None:
-                    raise RuntimeError("Usage repository missing")
                 sink = usage_repository.insert
         writer = UsageWriter(
             sink,

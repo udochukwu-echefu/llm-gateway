@@ -15,12 +15,17 @@ def require_local_database(value: str | URL, *, allow_remote_demo: bool = False)
         raise DemoSeedError("Refusing demo seed: invalid database configuration.") from exc
     if url.drivername == "postgresql+asyncpg" and url.host and allow_remote_demo:
         return
-    if url.drivername != "postgresql+asyncpg" or url.host not in {
-        "localhost",
-        "127.0.0.1",
-        "::1",
-        "postgres",
-    }:
+    if (
+        url.drivername != "postgresql+asyncpg"
+        or "host" in url.query
+        or url.host
+        not in {
+            "localhost",
+            "127.0.0.1",
+            "::1",
+            "postgres",
+        }
+    ):
         raise DemoSeedError("Refusing demo seed: database host must be local.")
 
 

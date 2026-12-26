@@ -51,13 +51,13 @@ def usage_rows(
                         None,
                     ),
                 )
-                rows.append(row)
                 if day % 9 == 0 and entry.provider == "groq":
-                    rows.pop()
                     destination = next(
                         item for item in catalog.models if item.provider == "deepseek"
                     )
                     rows.extend(_recovery(row, entry, destination, now))
+                else:
+                    rows.append(row)
     return rows
 
 

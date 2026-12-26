@@ -57,3 +57,22 @@ def test_unpriced_model_without_usage_remains_usage_missing() -> None:
 
     assert record.cost_status == "usage_missing"
     assert record.cost_usd is None
+
+
+@pytest.mark.parametrize("count", [-1, 2**31])
+def test_malformed_provider_counts_do_not_poison_receipts(count: int) -> None:
+    catalog = load_catalog()
+    event = UsageEvent(
+        Principal(uuid.uuid4(), uuid.uuid4(), "fake-key"),
+        "request",
+        catalog.models[0],
+        catalog,
+        "chat",
+        False,
+        requested_at=datetime(2026, 9, 30, tzinfo=UTC),
+    )
+    event.usage = Usage(prompt_tokens=20, completion_tokens=count)
+    record = event.finish(1, 1)
+    assert record.cost_status == "usage_missing"
+    assert record.cost_usd is None
+    assert record.completion_tokens is None

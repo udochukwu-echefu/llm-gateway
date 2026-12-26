@@ -31,8 +31,8 @@ async def test_shared_service_operations_and_audit_chain(admin_harness: AdminHar
     revoked = await admin.revoke_key(key_id)
     issued_admin = await admin.create_admin_key("fake-service-admin", "org", new_org)
     orgs = await admin.list_orgs(None, 500)
-    teams = await admin.list_teams(new_org, None, 500)
-    keys = await admin.list_keys(new_org, None, None, 500)
+    org_id, teams = await admin.list_teams(new_org, None, 500)
+    keys = await admin.list_keys(new_org, None)
     team_id, limits = await admin.team_limits(new_org, "team")
     usage = await admin.usage(new_org, None, None, None, "team")
     audit = await admin.list_audit(None, None, None, 500)
@@ -44,6 +44,7 @@ async def test_shared_service_operations_and_audit_chain(admin_harness: AdminHar
     count, broken = await admin.verify_audit()
 
     assert created_org.id in {row.id for row in orgs}
+    assert org_id == created_org.id
     assert created_team.id in {row.id for row in teams}
     assert key_id in {row.key_id for row in keys}
     assert team_id == created_team.id

@@ -42,7 +42,8 @@ async def populate(
     admin: AdminService, org: Organization, fresh: bool, now: datetime
 ) -> list[Team]:
     names = STORIES.get(org.name, STORIES["Demo Co"])
-    existing = {team.name: team for team in await admin.list_teams(org.name, None, 500)}
+    _, rows = await admin.list_teams(org.name, None, 500)
+    existing = {team.name: team for team in rows}
     teams: list[Team] = []
     for name in names:
         team = existing.get(name)
@@ -66,7 +67,7 @@ async def populate(
 async def _keys(admin: AdminService, org: str, team: str, now: datetime) -> None:
     for suffix in ("app", "batch", "expiring", "expired", "revoked", "never used"):
         await admin.create_key(org, team, f"Synthetic {team} {suffix}")
-    keys = await admin.list_keys(org, team, None, None)
+    keys = await admin.list_keys(org, team)
     async with admin.sessions.begin() as session:
         for key in keys:
             if key.name.endswith("expiring") or key.name.endswith("expired"):

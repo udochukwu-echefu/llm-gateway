@@ -1,4 +1,4 @@
-"""A read-only catalogue DTO deliberately omits prices, credentials and URLs."""
+"""Read-only model catalogue including price history and regional provenance."""
 
 from datetime import UTC, datetime
 

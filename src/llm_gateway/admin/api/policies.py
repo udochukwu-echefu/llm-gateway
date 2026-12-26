@@ -6,7 +6,7 @@ from llm_gateway.admin.api.auth import service
 from llm_gateway.admin.api.models import GuardrailsBody, ModelsBody, ResidencyBody
 from llm_gateway.catalog import load_catalog
 from llm_gateway.guardrails.policy import DEFAULTS, DETECTORS
-from llm_gateway.routing.policy import ModelPolicy
+from llm_gateway.routing.selection import effective_models
 
 router = APIRouter()
 
@@ -19,7 +19,7 @@ async def get_models(request: Request, org: str, team: str | None = None) -> dic
             "organization": list(policy.organization) if policy.organization is not None else None,
             "team": list(policy.team) if policy.team is not None else None,
         },
-        "effective": effective_models(policy),
+        "effective": effective_models(load_catalog(), policy),
         "version": versions["model_patterns"],
     }
 
@@ -100,7 +100,7 @@ async def get_residency(request: Request, org: str, team: str | None = None) -> 
             else None,
             "team": list(policy.team_regions) if policy.team_regions is not None else None,
         },
-        "effective": {"regions": list(policy.regions), **effective_models(policy)},
+        "effective": {"regions": list(policy.regions), **effective_models(load_catalog(), policy)},
         "version": versions["allowed_regions"],
     }
 
@@ -111,20 +111,3 @@ async def clear_residency(request: Request, org: str, team: str | None = None) -
         org, team, residency=True, values=None, expected_version=request.headers.get("if-match")
     )
     return {"cleared": True}
-
-
-def effective_models(policy: ModelPolicy) -> dict[str, object]:
-    catalog = load_catalog()
-    models = [
-        f"{entry.provider}/{entry.model}"
-        for entry in catalog.models
-        if policy.allows(f"{entry.provider}/{entry.model}", entry.region)
-    ]
-    aliases = [
-        name
-        for name, alias in catalog.aliases.items()
-        if any(
-            policy.allows(target.model, catalog.region(target.model)) for target in alias.targets
-        )
-    ]
-    return {"models": models, "aliases": aliases}

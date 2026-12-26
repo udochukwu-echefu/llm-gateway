@@ -171,25 +171,20 @@ class LimitService:
                 code="budget_exceeded",
                 headers={"Retry-After": str(retry), **headers},
             )
-        for kind, limit in (("tokens", limits.tpm),):
-            result = await self.safe(
-                lambda kind=kind, limit=limit: self.window(
-                    str(team), kind, limit, 1 if kind == "requests" else 0, kind == "requests"
+        result = await self.safe(lambda: self.window(str(team), "tokens", limits.tpm, 0, False))
+        if isinstance(result, list):
+            values = cast(list[int], result)
+            headers.update(self._format_headers("tokens", limits.tpm, values))
+            if not values[0]:
+                headers.update(rpm_headers)
+                self._rejected("tokens")
+                raise GatewayError(
+                    429,
+                    "Team tokens rate limit exceeded.",
+                    type="rate_limit_error",
+                    code="rate_limit_exceeded",
+                    headers={"Retry-After": str(values[2]), **headers},
                 )
-            )
-            if isinstance(result, list):
-                values = cast(list[int], result)
-                headers.update(self._format_headers(kind, limit, values))
-                if not values[0]:
-                    headers.update(rpm_headers)
-                    self._rejected(kind)
-                    raise GatewayError(
-                        429,
-                        f"Team {kind} rate limit exceeded.",
-                        type="rate_limit_error",
-                        code="rate_limit_exceeded",
-                        headers={"Retry-After": str(values[2]), **headers},
-                    )
         lease = uuid.uuid4().hex
         result = await self.safe(
             lambda: self.scripts.call(

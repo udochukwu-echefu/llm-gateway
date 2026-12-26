@@ -1,5 +1,4 @@
 import uuid
-from collections.abc import AsyncIterator
 
 import pytest
 from sqlalchemy import select
@@ -12,15 +11,6 @@ from tests.conftest import TEST_PEPPER
 from tests.tenants.support import create_cli_key, unique_name
 
 pytestmark = pytest.mark.db
-
-
-@pytest.fixture
-async def repository(migrated_database: str) -> AsyncIterator[PostgresKeyRepository]:
-    engine = create_async_engine(migrated_database)
-    try:
-        yield PostgresKeyRepository(async_sessionmaker(engine, expire_on_commit=False))
-    finally:
-        await engine.dispose()
 
 
 async def test_repository_returns_key_identity_and_hash(repository: PostgresKeyRepository) -> None:

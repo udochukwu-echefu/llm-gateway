@@ -1,9 +1,9 @@
-import asyncio
 import json
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Protocol, cast
+from unittest.mock import Mock
 
 import httpx
 import pytest
@@ -184,7 +184,7 @@ async def test_continuous_use_does_not_extend_revoked_keys_cache_ttl(
     assert after_ttl.status_code == 401
 
 
-async def test_wrong_secret_is_never_cached(
+async def test_unknown_key_is_not_cached(
     client: httpx.AsyncClient,
     memory_repository: MemoryKeyRepository,
     issued_test_key: str,
@@ -221,15 +221,22 @@ async def test_wrong_secret_for_existing_key_is_not_cached(
 
 
 async def test_cached_key_still_expires_at_absolute_deadline(
-    client: httpx.AsyncClient, memory_repository: MemoryKeyRepository, issued_test_key: str
+    client: httpx.AsyncClient,
+    memory_repository: MemoryKeyRepository,
+    issued_test_key: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    clock = Mock()
+    monkeypatch.setattr("llm_gateway.tenants.auth.datetime", clock)
+    clock.now.return_value = datetime.now(UTC)
+    deadline = clock.now.return_value + timedelta(seconds=1)
     key_id = issued_test_key.split("_")[1]
     memory_repository.records[key_id] = replace(
         memory_repository.records[key_id],
-        expires_at=datetime.now(UTC) + timedelta(milliseconds=200),
+        expires_at=deadline,
     )
     first = await client.post("/v1/chat/completions", json={})
-    await asyncio.sleep(0.25)
+    clock.now.return_value = deadline
     expired = await client.post("/v1/chat/completions", json={})
 
     assert first.status_code == 400
@@ -245,5 +252,8 @@ async def test_unverified_key_id_and_secret_never_appear_in_logs(client: httpx.A
         )
 
     assert response.status_code == 401
+    assert any(log["event"] == "request" for log in logs)
     assert all(log.get("key_id") is None for log in logs)
-    assert all(unknown.full_key not in json.dumps(log) for log in logs)
+    serialized = json.dumps(logs)
+    assert unknown.key_id not in serialized
+    assert unknown.full_key.split("_", 2)[2] not in serialized

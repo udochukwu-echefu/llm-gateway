@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from llm_gateway.catalog import Catalog, load_catalog
 from llm_gateway.config import Settings
@@ -21,7 +21,7 @@ from llm_gateway.limits.configuration import EffectiveLimits
 from llm_gateway.limits.service import LimitService
 from llm_gateway.main import create_app
 from llm_gateway.tenants.keys import issue_key
-from llm_gateway.tenants.repository import KeyRecord
+from llm_gateway.tenants.repository import KeyRecord, PostgresKeyRepository
 from llm_gateway.usage.record import UsageRecord
 
 UPSTREAM_URL = "https://upstream.test/v1"
@@ -257,3 +257,12 @@ def migrated_database() -> Iterator[str]:
         else:
             os.environ["GATEWAY_DATABASE_URL"] = previous
         asyncio.run(drop_database())
+
+
+@pytest.fixture
+async def repository(migrated_database: str) -> AsyncIterator[PostgresKeyRepository]:
+    engine = create_async_engine(migrated_database)
+    try:
+        yield PostgresKeyRepository(async_sessionmaker(engine, expire_on_commit=False))
+    finally:
+        await engine.dispose()

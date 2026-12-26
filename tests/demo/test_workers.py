@@ -58,13 +58,10 @@ async def test_traffic_loop_stops_permanently_at_window_with_fake_clock(fails: b
             sleep=sleep,
             jitter=lambda low, high: 60,
         )
-        now += 3600  # Advancing the clock after return cannot resurrect the loop.
 
     assert starts[:3] == pytest.approx([0, 0.2, 0.4])
     assert starts[3:] == pytest.approx([60.4 + 60 * index for index in range(9)])
     assert sum(delays) == pytest.approx(600)
-    assert len(starts) == 12
-    assert all(start < 600 for start in starts)
 
 
 async def test_slow_traffic_request_does_not_start_another_after_deadline() -> None:

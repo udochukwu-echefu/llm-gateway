@@ -8,8 +8,10 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from pydantic import SecretStr
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from llm_gateway.audit.models import AuditEvent
 from llm_gateway.config import Settings
 from llm_gateway.main import create_app
 from llm_gateway.tenants.cache import VerifiedKeyCache
@@ -19,6 +21,12 @@ from tests.conftest import TEST_PEPPER, OfflineLimitService
 
 def unique_name(prefix: str) -> str:
     return f"{prefix}-{uuid.uuid4().hex}"
+
+
+async def org_audit_actions(repository: PostgresKeyRepository, org_id: uuid.UUID) -> list[str]:
+    async with repository.sessions() as session:
+        query = select(AuditEvent.action).where(AuditEvent.target_id == str(org_id))
+        return list(await session.scalars(query))
 
 
 def run_admin(database_url: str, *args: str) -> str:

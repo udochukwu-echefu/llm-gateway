@@ -1,9 +1,7 @@
-from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from llm_gateway.admin.cli import execute, parser
 from llm_gateway.audit.chain import first_broken
@@ -13,18 +11,9 @@ from llm_gateway.routing.repository import PolicyRepository
 from llm_gateway.tenants.keys import issue_key
 from llm_gateway.tenants.repository import PostgresKeyRepository
 from tests.conftest import TEST_PEPPER
-from tests.tenants.support import unique_name
+from tests.tenants.support import org_audit_actions, unique_name
 
 pytestmark = pytest.mark.db
-
-
-@pytest.fixture
-async def repository(migrated_database: str) -> AsyncIterator[PostgresKeyRepository]:
-    engine = create_async_engine(migrated_database)
-    try:
-        yield PostgresKeyRepository(async_sessionmaker(engine, expire_on_commit=False))
-    finally:
-        await engine.dispose()
 
 
 async def test_cli_set_clear_show_and_audit(repository: PostgresKeyRepository) -> None:
@@ -99,12 +88,4 @@ async def test_invalid_pattern_does_not_mutate_or_audit(repository: PostgresKeyR
         await policies.set_models(org.name, None, ["grok/*"], load_catalog())
 
     assert (await policies.get_models(org.name, None)).organization is None
-    async with repository.sessions() as session:
-        actions = list(
-            (
-                await session.scalars(
-                    select(AuditEvent.action).where(AuditEvent.target_id == str(org.id))
-                )
-            ).all()
-        )
-    assert actions == ["create-org"]
+    assert await org_audit_actions(repository, org.id) == ["create-org"]

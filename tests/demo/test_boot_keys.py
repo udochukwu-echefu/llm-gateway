@@ -1,5 +1,6 @@
 """Disposable-DB boot issuance, overlap-safe expiry and wake-time append behavior."""
 
+import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -28,43 +29,50 @@ async def test_boot_keys_revoke_only_appliance_keys_older_than_24_hours(
     engine = create_async_engine(migrated_database)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     now = datetime.now(UTC)
+    run = uuid.uuid4().hex
+    prefix = BOOT_KEY_PREFIX + run
+    unrelated: dict[str, datetime | None] = {}
     try:
         await seed_demo(sessions, TEST_PEPPER.encode(), now)
-        first = await issue_boot_keys(sessions, TEST_PEPPER.encode(), "old", now)
-        overlap = await issue_boot_keys(sessions, TEST_PEPPER.encode(), "overlap", now)
+        first = await issue_boot_keys(sessions, TEST_PEPPER.encode(), run + "old", now)
+        overlap = await issue_boot_keys(sessions, TEST_PEPPER.encode(), run + "overlap", now)
         async with sessions.begin() as session:
             for model in (AdminKey, ApiKey):
+                rows = await session.scalars(
+                    select(model).where(~model.name.startswith(BOOT_KEY_PREFIX))
+                )
+                unrelated.update((row.key_id, row.revoked_at) for row in rows)
                 await session.execute(
                     update(model)
-                    .where(model.name.startswith(BOOT_KEY_PREFIX + "old"))
+                    .where(model.name.startswith(prefix + "old"))
                     .values(created_at=now - timedelta(hours=25))
                 )
-        current = await issue_boot_keys(sessions, TEST_PEPPER.encode(), "current", now)
+        current = await issue_boot_keys(sessions, TEST_PEPPER.encode(), run + "current", now)
         async with sessions() as session:
+            after: dict[str, datetime | None] = {}
             for model in (AdminKey, ApiKey):
                 rows = (await session.scalars(select(model))).all()
-                assert all(
-                    row.revoked_at for row in rows if row.name.startswith(BOOT_KEY_PREFIX + "old")
-                )
-                assert all(
-                    row.revoked_at is None
-                    for row in rows
-                    if row.name.startswith(BOOT_KEY_PREFIX + "overlap")
-                )
-                assert all(
-                    row.revoked_at is None or row.name.endswith("revoked")
+                old = [row for row in rows if row.name.startswith(prefix + "old")]
+                live = [row for row in rows if row.name.startswith(prefix + "overlap")]
+                assert len(old) == len(live) == (2 if model is AdminKey else 1)
+                assert all(row.revoked_at is not None for row in old)
+                assert all(row.revoked_at is None for row in live)
+                after.update(
+                    (row.key_id, row.revoked_at)
                     for row in rows
                     if not row.name.startswith(BOOT_KEY_PREFIX)
                 )
+            assert unrelated
+            assert after == unrelated
             viewers = (
                 await session.scalars(
-                    select(AdminKey).where(AdminKey.name.startswith(BOOT_KEY_PREFIX + "current"))
+                    select(AdminKey).where(AdminKey.name.startswith(prefix + "current"))
                 )
             ).all()
             assert len(viewers) == 2
             assert {row.name for row in viewers} == {
-                BOOT_KEY_PREFIX + "current:platform",
-                BOOT_KEY_PREFIX + "current:northwind",
+                prefix + "current:platform",
+                prefix + "current:northwind",
             }
             assert all(row.role == "viewer" for row in viewers)
             assert {row.organization_id is None for row in viewers} == {True, False}

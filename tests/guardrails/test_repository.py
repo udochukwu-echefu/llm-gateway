@@ -10,7 +10,7 @@ from llm_gateway.guardrails.repository import GuardrailRepository
 from llm_gateway.tenants.keys import issue_key
 from llm_gateway.tenants.repository import PostgresKeyRepository
 from tests.conftest import TEST_PEPPER
-from tests.tenants.support import unique_name
+from tests.tenants.support import org_audit_actions, unique_name
 
 pytestmark = pytest.mark.db
 
@@ -91,15 +91,9 @@ async def test_invalid_policy_never_mutates(
     org = await repository.create_org(unique_name("invalid"))
     policies = GuardrailRepository(repository.sessions, repository.actor)
 
+    initial = await policies.get_policy(org.name, None)
     with pytest.raises(ValueError, match="must be"):
         await policies.set_policy(org.name, None, residency=residency, values=values)
 
-    async with repository.sessions() as session:
-        actions = list(
-            (
-                await session.scalars(
-                    select(AuditEvent.action).where(AuditEvent.target_id == str(org.id))
-                )
-            ).all()
-        )
-    assert actions == ["create-org"]
+    assert await policies.get_policy(org.name, None) == initial
+    assert await org_audit_actions(repository, org.id) == ["create-org"]
